@@ -867,10 +867,14 @@ source = { editable = "." }
 dependencies = [
     { name = "chromadb" },
     { name = "docling" },
+    { name = "docling-core", extra = ["chunking"] },
     { name = "gradio" },
     { name = "openai" },
+    { name = "pydantic" },
     { name = "pydantic-settings" },
     { name = "sentence-transformers" },
+    { name = "torch" },
+    { name = "transformers" },
 ]
 
 [package.dev-dependencies]
@@ -882,10 +886,14 @@ dev = [
 requires-dist = [
     { name = "chromadb", specifier = ">=1.5.9" },
     { name = "docling", specifier = "==2.130.0" },
+    { name = "docling-core", extras = ["chunking"], specifier = ">=2.97.0" },
     { name = "gradio", specifier = ">=6.29.1" },
     { name = "openai", specifier = ">=3.19.2" },
+    { name = "pydantic", specifier = ">=2.13.5" },
     { name = "pydantic-settings", specifier = ">=2.15.0" },
     { name = "sentence-transformers", specifier = ">=6.1.0" },
+    { name = "torch", specifier = ">=2.14.0" },
+    { name = "transformers", specifier = ">=5.17.0" },
 ]
 
 [package.metadata.requires-dev]

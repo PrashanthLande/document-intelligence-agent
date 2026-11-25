@@ -21,7 +21,7 @@ class RAGPipeline:
     def answer(
             self,
             query: str,
-            retrieval_k: int = 5,
+            retrieval_k: int = 20,
             rerank_k: int = 3,
             document_ids: list[str] | None = None,
     ) -> dict[str, Any]:

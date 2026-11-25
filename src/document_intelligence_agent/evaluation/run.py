@@ -156,7 +156,8 @@ def format_report(
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("dataset", type=Path)
-    parser.add_argument("--retrieval-k", type=int, default=5)
+    # Defaults match RAGPipeline.answer().
+    parser.add_argument("--retrieval-k", type=int, default=20)
     parser.add_argument("--rerank-k", type=int, default=3)
     parser.add_argument("--cache-dir", type=Path, default=Path(".cache/eval"))
     args = parser.parse_args()

@@ -1,17 +1,34 @@
 from pathlib import Path
 
-from document_intelligence_agent.chunking.chunker import DocumentChunker
+import pytest
+from docling_core.types.doc import (
+    BoundingBox,
+    DocItemLabel,
+    DoclingDocument,
+    ProvenanceItem,
+    Size,
+)
+
+from document_intelligence_agent.chunking.chunker import Chunk, DocumentChunker
 
 
 FIXTURE = Path("tests/fixtures/docling_technical_report.pdf")
 
+# all-MiniLM-L6-v2's input limit, including its special tokens.
+EMBEDDING_MODEL_LIMIT = 256
 
-def test_document_chunking(document):
-    chunks = DocumentChunker().chunk(
-        document,
-        document_id=FIXTURE.name,
-    )
 
+@pytest.fixture(scope="module")
+def chunker() -> DocumentChunker:
+    return DocumentChunker()
+
+
+@pytest.fixture(scope="module")
+def chunks(chunker, document) -> list[Chunk]:
+    return chunker.chunk(document, document_id=FIXTURE.name)
+
+
+def test_document_chunking(chunks):
     assert chunks
     assert any(chunk.section for chunk in chunks)
 
@@ -24,18 +41,35 @@ def test_document_chunking(document):
     assert first.provenance
 
 
-def test_chunk_table_items(document):
-    chunker = DocumentChunker()
-    chunks = chunker.chunk(
-        document=document,
-        document_id="docling-report",
-    )
+def test_section_is_the_nearest_heading(chunks):
+    for chunk in chunks:
+        if chunk.headings:
+            assert chunk.section == chunk.headings[-1]
+        else:
+            assert chunk.section is None
 
-    table_chunks = [
-        chunk
-        for chunk in chunks
-        if "TableItem" in chunk.item_types
-    ]
+
+def test_embedding_text_adds_headings_to_text(chunks):
+    for chunk in chunks:
+        assert chunk.embedding_text.endswith(chunk.text)
+
+        for heading in chunk.headings:
+            assert heading in chunk.embedding_text
+
+
+def test_chunks_fit_the_embedding_model(chunker, chunks):
+    for chunk in chunks:
+        token_count = len(chunker.tokenizer(chunk.embedding_text)["input_ids"])
+
+        assert token_count <= EMBEDDING_MODEL_LIMIT
+
+
+def test_short_items_are_merged(chunks):
+    assert any(len(chunk.provenance) > 1 for chunk in chunks)
+
+
+def test_chunk_table_items(chunks):
+    table_chunks = [chunk for chunk in chunks if "table" in chunk.item_types]
 
     assert table_chunks
     assert all(chunk.text for chunk in table_chunks)
@@ -43,48 +77,41 @@ def test_chunk_table_items(document):
     assert all(chunk.provenance for chunk in table_chunks)
 
 
-def test_table_chunks_preserve_structure(document):
-    chunker = DocumentChunker()
-    chunks = chunker.chunk(
-        document=document,
-        document_id="docling-report",
+def test_table_cells_keep_their_headers(chunks):
+    """Tables become "row, column = value" text, with the caption kept."""
+    table_text = "\n".join(
+        chunk.text for chunk in chunks if "table" in chunk.item_types
     )
 
-    table_chunks = [
-        chunk
-        for chunk in chunks
-        if "TableItem" in chunk.item_types
-    ]
-
-    assert any("\n" in chunk.text for chunk in table_chunks)
-    assert any(" | " in chunk.text for chunk in table_chunks)
+    assert "Apple M3 Max, native backend.Mem = 6.20 GB" in table_text
+    assert "Table 1: Runtime characteristics" in table_text
 
 
-def test_short_items_are_merged(document):
-    merged = DocumentChunker().chunk(document, document_id=FIXTURE.name)
-    unmerged = DocumentChunker(max_chars=0).chunk(
-        document,
-        document_id=FIXTURE.name,
-    )
-
-    assert len(merged) < len(unmerged)
-
-
-def test_merged_chunks_respect_limits(document):
-    chunker = DocumentChunker()
-    chunks = chunker.chunk(document, document_id=FIXTURE.name)
-
-    for chunk in chunks:
-        item_count = len({entry["text_offset"] for entry in chunk.provenance})
-
-        if item_count > 1:
-            assert len(chunk.text) <= chunker.max_chars
-            assert "TableItem" not in chunk.item_types
-
-
-def test_merged_provenance_offsets_point_into_text(document):
-    chunks = DocumentChunker().chunk(document, document_id=FIXTURE.name)
-
+def test_provenance_offsets_point_into_text(chunks):
     for chunk in chunks:
         for entry in chunk.provenance:
             assert 0 <= entry["text_offset"] < len(chunk.text)
+
+
+def test_provenance_offsets_locate_each_item(chunker):
+    first = "The first paragraph."
+    second = "The second paragraph."
+
+    document = DoclingDocument(name="two-paragraphs")
+    page = document.add_page(page_no=1, size=Size(width=100, height=100))
+
+    for text in (first, second):
+        document.add_text(
+            label=DocItemLabel.TEXT,
+            text=text,
+            prov=ProvenanceItem(
+                page_no=page.page_no,
+                bbox=BoundingBox(l=0, t=10, r=100, b=0),
+                charspan=(0, len(text)),
+            ),
+        )
+
+    [chunk] = chunker.chunk(document, document_id="two-paragraphs.pdf")
+    offsets = [entry["text_offset"] for entry in chunk.provenance]
+
+    assert offsets == [chunk.text.index(first), chunk.text.index(second)]

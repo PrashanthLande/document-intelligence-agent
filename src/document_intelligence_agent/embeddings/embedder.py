@@ -13,8 +13,11 @@ class DocumentEmbedder:
         self.model = SentenceTransformer(model_name)
 
     def embed_chunks(self, chunks: list[Chunk]) -> list[list[float]]:
-        """Generate one normalized embedding vector for each chunk."""
-        texts = [chunk.text for chunk in chunks]
+        """Generate one normalized embedding vector for each chunk.
+
+        Embeds the chunk's headings together with its text.
+        """
+        texts = [chunk.embedding_text for chunk in chunks]
 
         embeddings = self.model.encode(
             texts,

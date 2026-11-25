@@ -75,8 +75,10 @@ def make_chunk(document_id: str, text: str) -> Chunk:
         document_id=document_id,
         page_numbers=[1],
         section=None,
-        item_types=["TextItem"],
+        item_types=["text"],
         provenance=[],
+        headings=[],
+        embedding_text=text,
     )
 
 

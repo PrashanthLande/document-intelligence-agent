@@ -1,7 +1,7 @@
 from pathlib import Path
 
-from docling.datamodel.document import DoclingDocument
 from docling.pipeline.vlm_pipeline import VlmPipeline
+from docling_core.types.doc import DoclingDocument
 
 from document_intelligence_agent.ingestion.loader import DocumentLoader
 

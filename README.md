@@ -100,7 +100,7 @@ Chunks retain information such as:
 * Bounding box
 * Character span
 
-Tables are represented as retrieval text while retaining their source provenance.
+Chunks follow the document structure and are sized in tokens of the embedding model, so nothing is cut off when embedded. Each chunk is embedded together with its heading path. Tables are represented as "row, column = value" text with their caption, while retaining their source provenance.
 
 ### Embeddings
 
@@ -189,7 +189,7 @@ Each component should be independently understandable and testable before being 
 | Component           | Technology                            |
 | ------------------- | ------------------------------------- |
 | Document Processing | Docling                               |
-| Chunking            | Custom provenance-aware chunking      |
+| Chunking            | Docling HybridChunker, mapped to provenance-aware chunks |
 | Embeddings          | Sentence Transformers                 |
 | Vector Database     | ChromaDB                              |
 | Retrieval           | Custom retrieval component            |
@@ -260,21 +260,27 @@ Component choices are measured, not assumed. `eval/` holds question sets with kn
 
 ```bash
 uv run python -m document_intelligence_agent.evaluation.run eval/docling_technical_report.json
-uv run python -m document_intelligence_agent.evaluation.run eval/docling_technical_report.json --retrieval-k 20
+uv run python -m document_intelligence_agent.evaluation.run eval/docling_technical_report.json --retrieval-k 5
 ```
 
 The document itself is not in the repository; each question set names its source URL. Converted documents are cached in `.cache/eval/`, so only the first run pays the conversion cost.
 
 The report shows hit@k (share of questions with a relevant chunk in the top k) and MRR (mean reciprocal rank of the first relevant chunk), both for vector retrieval alone and after reranking. It also lists questions whose answer is in no chunk at all, which points to parsing or chunking rather than retrieval.
 
-Results on `docling_technical_report.json` (20 questions, 46 chunks):
+Results on `docling_technical_report.json` (20 questions), all with MiniLM-L6 embeddings and the MiniLM-L6 cross-encoder:
 
-| Configuration | Stage | hit@1 | hit@3 | MRR |
-| --- | --- | --- | --- | --- |
-| MiniLM-L6 embeddings, retrieve 5 → rerank 3 (baseline) | retrieval | 0.70 | 0.70 | 0.74 |
-| | reranked | 0.75 | 0.85 | 0.79 |
-| MiniLM-L6 embeddings, retrieve 20 → rerank 3 | retrieval | 0.70 | 0.70 | 0.76 |
-| | reranked | 0.90 | 0.95 | 0.92 |
+| Chunker | Retrieve → rerank | Stage | hit@1 | hit@3 | MRR |
+| --- | --- | --- | --- | --- | --- |
+| Custom, character-based (46 chunks) | 5 → 3 (baseline) | retrieval | 0.70 | 0.70 | 0.74 |
+| | | reranked | 0.75 | 0.85 | 0.79 |
+| Custom, character-based | 20 → 3 | retrieval | 0.70 | 0.70 | 0.76 |
+| | | reranked | 0.90 | 0.95 | 0.92 |
+| Docling HybridChunker (50 chunks) | 5 → 3 | retrieval | 0.60 | 0.90 | 0.72 |
+| | | reranked | 0.85 | 0.90 | 0.88 |
+| **Docling HybridChunker** | **20 → 3 (current)** | retrieval | 0.60 | 0.90 | 0.73 |
+| | | **reranked** | **0.95** | **1.00** | **0.97** |
+
+With 20 questions, one question moves a score by 0.05, so these show direction rather than precise differences.
 
 ## Development Philosophy
 

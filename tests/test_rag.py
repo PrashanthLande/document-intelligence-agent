@@ -11,7 +11,7 @@ def test_rag_generator(fake_llm):
                 "document_id": "example.pdf",
                 "page_numbers": "1",
                 "section": "Introduction",
-                "item_types": "TextItem",
+                "item_types": "text",
                 "provenance": '[{"page": 1, "bbox": {"left": 10, "top": 20, "right": 100, "bottom": 40}, "coord_origin": "BOTTOMLEFT", "charspan": [0, 10]}]',
             },
         }

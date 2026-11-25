@@ -2,10 +2,10 @@ from pathlib import Path
 from typing import Literal
 
 from docling.datamodel.base_models import InputFormat
-from docling.datamodel.document import DoclingDocument
 from docling.datamodel.pipeline_options import VlmPipelineOptions
 from docling.document_converter import DocumentConverter, PdfFormatOption
 from docling.pipeline.vlm_pipeline import VlmPipeline
+from docling_core.types.doc import DoclingDocument
 
 PipelineType = Literal["standard", "vlm"]
 

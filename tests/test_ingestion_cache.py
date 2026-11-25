@@ -1,4 +1,4 @@
-from docling.datamodel.document import DoclingDocument
+from docling_core.types.doc import DoclingDocument
 
 from document_intelligence_agent.ingestion.cache import CachingDocumentLoader
 
