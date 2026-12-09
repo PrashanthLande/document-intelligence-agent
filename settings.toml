@@ -4,6 +4,13 @@
 [app]
 log_level = "INFO"
 
+[parser]
+backend = "local"  # local | docling_serve
+pipeline = "standard"  # standard | vlm
+vlm_preset = "granite_docling_v2_500m"  # vlm only
+# url = "http://localhost:5001"  # docling_serve only
+# timeout_seconds = 600  # docling_serve only; raise for long documents or slow servers
+
 [generator]
 backend = "transformers"  # transformers | openai_compatible
 model = "Qwen/Qwen3-1.7B"

@@ -1,5 +1,6 @@
 from pathlib import Path
 
+from document_intelligence_agent.config import ParserSettings
 from document_intelligence_agent.ingestion.loader import DocumentLoader
 
 
@@ -7,7 +8,7 @@ FIXTURE = Path("tests/fixtures/docling_technical_report.pdf")
 
 
 def main() -> None:
-    loader = DocumentLoader()
+    loader = DocumentLoader(ParserSettings())
     document = loader.load(FIXTURE)
 
     print(f"Pages: {len(document.pages)}")

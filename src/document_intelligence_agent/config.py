@@ -25,6 +25,16 @@ class AppSettings(SettingsSection):
     log_level: Literal["DEBUG", "INFO", "WARNING", "ERROR"] = "INFO"
 
 
+class ParserSettings(SettingsSection):
+    backend: Literal["local", "docling_serve"] = "local"
+    pipeline: Literal["standard", "vlm"] = "standard"
+    # vlm only.
+    vlm_preset: str = "granite_docling_v2_500m"
+    # docling_serve only.
+    url: str = "http://localhost:5001"
+    timeout_seconds: float = 600
+
+
 class GeneratorSettings(SettingsSection):
     backend: Literal["transformers", "openai_compatible"] = "transformers"
     model: str = "Qwen/Qwen3-1.7B"
@@ -43,6 +53,7 @@ class Settings(BaseSettings):
     )
 
     app: AppSettings = AppSettings()
+    parser: ParserSettings = ParserSettings()
     generator: GeneratorSettings = GeneratorSettings()
 
     @classmethod

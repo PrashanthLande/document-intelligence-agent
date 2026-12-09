@@ -1,12 +1,11 @@
-from pathlib import Path
-
+from docling.datamodel.base_models import InputFormat
+from docling.datamodel.pipeline_options import VlmConvertOptions, VlmPipelineOptions
+from docling.document_converter import DocumentConverter
 from docling.pipeline.vlm_pipeline import VlmPipeline
 from docling_core.types.doc import DoclingDocument
 
+from document_intelligence_agent.config import ParserSettings
 from document_intelligence_agent.ingestion.loader import DocumentLoader
-
-
-FIXTURE = Path("tests/fixtures/docling_technical_report.pdf")
 
 
 def test_load_document(document):
@@ -15,28 +14,16 @@ def test_load_document(document):
     assert len(document.pages) > 0
 
 
-def test_standard_pipeline_is_default():
-    loader = DocumentLoader()
+def test_vlm_pipeline_uses_configured_preset():
+    loader = DocumentLoader(
+        ParserSettings(pipeline="vlm", vlm_preset="granite_docling_v2_2b")
+    )
 
-    assert loader.pipeline == "standard"
-
-
-def test_vlm_pipeline_configuration():
-    loader = DocumentLoader(pipeline="vlm")
-
-    assert loader.pipeline == "vlm"
-
-    pdf_options = loader.converter.format_to_options[
-        "pdf"
-    ]
-
-    assert pdf_options.pipeline_cls is VlmPipeline
-
-
-def test_invalid_pipeline():
-    try:
-        DocumentLoader(pipeline="invalid")
-    except ValueError as exc:
-        assert "Expected 'standard' or 'vlm'" in str(exc)
-    else:
-        raise AssertionError("Expected ValueError")
+    assert isinstance(loader.converter, DocumentConverter)
+    for input_format in (InputFormat.PDF, InputFormat.IMAGE):
+        format_options = loader.converter.format_to_options[input_format]
+        assert format_options.pipeline_cls is VlmPipeline
+        assert isinstance(format_options.pipeline_options, VlmPipelineOptions)
+        assert format_options.pipeline_options.vlm_options == (
+            VlmConvertOptions.from_preset("granite_docling_v2_2b")
+        )

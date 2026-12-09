@@ -10,15 +10,21 @@ authors = [
 ]
 dependencies = [
     "chromadb>=1.5.9",
-    "docling==2.130.0",
+    "docling==2.157.0",
     "docling-core[chunking]>=2.97.0",
+    "docling-slim[service-client]==2.157.0",
     "gradio>=6.29.1",
     "openai>=3.19.2",
     "pydantic>=2.13.5",
     "pydantic-settings>=2.15.0",
     "sentence-transformers>=6.1.0",
     "torch>=2.14.0",
-    "transformers>=5.17.0",
+    "transformers>=5.23.0",
+]
+
+[project.optional-dependencies]
+vlm = [
+    "docling[vlm]==2.157.0",
 ]
 
 [build-system]

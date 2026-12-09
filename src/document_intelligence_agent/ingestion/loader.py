@@ -1,59 +1,68 @@
 from pathlib import Path
-from typing import Literal
 
 from docling.datamodel.base_models import InputFormat
-from docling.datamodel.pipeline_options import VlmPipelineOptions
-from docling.document_converter import DocumentConverter, PdfFormatOption
+from docling.datamodel.pipeline_options import (
+    ProcessingPipeline,
+    VlmConvertOptions,
+    VlmPipelineOptions,
+)
+from docling.datamodel.service.options import ConvertDocumentsOptions
+from docling.document_converter import (
+    DocumentConverter,
+    ImageFormatOption,
+    PdfFormatOption,
+)
 from docling.pipeline.vlm_pipeline import VlmPipeline
+from docling.service_client import DoclingServiceClient
 from docling_core.types.doc import DoclingDocument
 
-PipelineType = Literal["standard", "vlm"]
+from document_intelligence_agent.config import ParserSettings
 
 
 class DocumentLoader:
-    """Load documents using a configurable Docling pipeline."""
-
-    def __init__(
-            self,
-            pipeline: PipelineType = "standard",
-            converter: DocumentConverter | None = None,
-    ):
-        if pipeline not in {"standard", "vlm"}:
-            raise ValueError(
-                f"Unsupported pipeline: {pipeline}. "
-                "Expected 'standard' or 'vlm'."
-            )
-
-        self.pipeline = pipeline
-
-        if converter is not None:
-            self.converter = converter
-        elif pipeline == "standard":
-            self.converter = DocumentConverter()
-        else:
-            self.converter = self._create_vlm_converter()
-
-    def _create_vlm_converter(self) -> DocumentConverter:
-        """Create a Docling converter configured for VLM processing."""
-
-        pipeline_options = VlmPipelineOptions()
-
-        return DocumentConverter(
-            format_options={
-                InputFormat.PDF: PdfFormatOption(
-                    pipeline_cls=VlmPipeline,
-                    pipeline_options=pipeline_options,
-                )
-            }
+    def __init__(self, settings: ParserSettings) -> None:
+        self.converter = (
+            _local_converter(settings)
+            if settings.backend == "local"
+            else _docling_serve_client(settings)
         )
 
     def load(self, source: str | Path) -> DoclingDocument:
-        """Convert a document and return the resulting DoclingDocument."""
-        source = Path(source)
+        return self.converter.convert(source).document
 
-        if not source.exists():
-            raise FileNotFoundError(f"Document not found: {source}")
 
-        result = self.converter.convert(source)
+def _local_converter(settings: ParserSettings) -> DocumentConverter:
+    if settings.pipeline == "standard":
+        return DocumentConverter()
 
-        return result.document
+    pipeline_options = VlmPipelineOptions(
+        vlm_options=VlmConvertOptions.from_preset(settings.vlm_preset)
+    )
+
+    return DocumentConverter(
+        format_options={
+            InputFormat.PDF: PdfFormatOption(
+                pipeline_cls=VlmPipeline,
+                pipeline_options=pipeline_options,
+            ),
+            InputFormat.IMAGE: ImageFormatOption(
+                pipeline_cls=VlmPipeline,
+                pipeline_options=pipeline_options,
+            ),
+        }
+    )
+
+
+def _docling_serve_client(settings: ParserSettings) -> DoclingServiceClient:
+    options = ConvertDocumentsOptions(
+        pipeline=ProcessingPipeline(settings.pipeline),
+        vlm_pipeline_preset=(
+            settings.vlm_preset if settings.pipeline == "vlm" else None
+        ),
+    )
+
+    return DoclingServiceClient(
+        url=settings.url,
+        options=options,
+        job_timeout=settings.timeout_seconds,
+    )

@@ -86,6 +86,22 @@ An orchestration layer may be introduced later if the system develops requiremen
 
 Docling processes supported documents and converts them into a structured document representation while preserving available document structure and provenance.
 
+The `[parser]` section of `settings.toml` chooses where and how documents are converted:
+
+| Setting | Values |
+| --- | --- |
+| `backend` | `local` (in-process) or `docling_serve` (a separate [docling-serve](https://github.com/docling-project/docling-serve) service at `url`) |
+| `pipeline` | `standard` (layout model + OCR, fast on CPU) or `vlm` (one vision-language model reads each page; needs a GPU) |
+| `vlm_preset` | Docling VLM preset, default `granite_docling_v2_500m` |
+| `timeout_seconds` | How long to wait for docling-serve, default 600; raise it for long documents or slow servers |
+
+The `vlm` pipeline with `backend = "local"` needs the optional dependencies: `uv sync --extra vlm`. To run docling-serve:
+
+```bash
+docker run -p 5001:5001 quay.io/docling-project/docling-serve-cpu
+PARSER__BACKEND=docling_serve uv run python app.py
+```
+
 ### Chunking
 
 The structured document is converted into retrieval-ready, provenance-aware chunks.
@@ -188,7 +204,7 @@ Each component should be independently understandable and testable before being 
 
 | Component           | Technology                            |
 | ------------------- | ------------------------------------- |
-| Document Processing | Docling                               |
+| Document Processing | Docling, in-process or docling-serve, standard or VLM pipeline, chosen by config |
 | Chunking            | Docling HybridChunker, mapped to provenance-aware chunks |
 | Embeddings          | Sentence Transformers                 |
 | Vector Database     | ChromaDB                              |
@@ -207,8 +223,7 @@ src/
     ├── config.py
     ├── factory.py
     ├── ingestion/
-    │   ├── loader.py
-    │   └── cache.py
+    │   └── loader.py
     ├── chunking/
     │   └── chunker.py
     ├── embeddings/
@@ -219,16 +234,10 @@ src/
     │   └── retriever.py
     ├── reranking/
     │   └── reranker.py
-    ├── rag/
-    │   ├── llm.py
-    │   ├── generator.py
-    │   └── pipeline.py
-    └── evaluation/
-        ├── dataset.py
-        ├── metrics.py
-        └── run.py
-eval/
-└── docling_technical_report.json
+    └── rag/
+        ├── llm.py
+        ├── generator.py
+        └── pipeline.py
 settings.toml
 ```
 
@@ -269,34 +278,6 @@ Place local test documents in:
 ```text
 tests/fixtures/
 ```
-
-## Evaluation
-
-Component choices are measured, not assumed. `eval/` holds question sets with known answer locations: each question lists the page(s) and a short evidence phrase. A retrieved chunk counts as relevant if it is from the right document, on a gold page, and contains an evidence phrase.
-
-```bash
-uv run python -m document_intelligence_agent.evaluation.run eval/docling_technical_report.json
-uv run python -m document_intelligence_agent.evaluation.run eval/docling_technical_report.json --retrieval-k 5
-```
-
-The document itself is not in the repository; each question set names its source URL. Converted documents are cached in `.cache/eval/`, so only the first run pays the conversion cost.
-
-The report shows hit@k (share of questions with a relevant chunk in the top k) and MRR (mean reciprocal rank of the first relevant chunk), both for vector retrieval alone and after reranking. It also lists questions whose answer is in no chunk at all, which points to parsing or chunking rather than retrieval.
-
-Results on `docling_technical_report.json` (20 questions), all with MiniLM-L6 embeddings and the MiniLM-L6 cross-encoder:
-
-| Chunker | Retrieve → rerank | Stage | hit@1 | hit@3 | MRR |
-| --- | --- | --- | --- | --- | --- |
-| Custom, character-based (46 chunks) | 5 → 3 (baseline) | retrieval | 0.70 | 0.70 | 0.74 |
-| | | reranked | 0.75 | 0.85 | 0.79 |
-| Custom, character-based | 20 → 3 | retrieval | 0.70 | 0.70 | 0.76 |
-| | | reranked | 0.90 | 0.95 | 0.92 |
-| Docling HybridChunker (50 chunks) | 5 → 3 | retrieval | 0.60 | 0.90 | 0.72 |
-| | | reranked | 0.85 | 0.90 | 0.88 |
-| **Docling HybridChunker** | **20 → 3 (current)** | retrieval | 0.60 | 0.90 | 0.73 |
-| | | **reranked** | **0.95** | **1.00** | **0.97** |
-
-With 20 questions, one question moves a score by 0.05, so these show direction rather than precise differences.
 
 ## Development Philosophy
 
