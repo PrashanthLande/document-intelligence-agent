@@ -229,7 +229,23 @@ src/
         └── run.py
 eval/
 └── docling_technical_report.json
+settings.toml
 ```
+
+## Configuration
+
+| File | Committed | Holds |
+| --- | --- | --- |
+| `settings.toml` | yes | All non-secret settings, one section per component |
+| `.env` | no | Secrets, e.g. `GENERATOR__API_KEY` (see `.env.example`) |
+
+Precedence, highest first: environment variables, `.env`, `settings.toml`, defaults in code. Any setting can be overridden with an environment variable named `SECTION__KEY`:
+
+```bash
+GENERATOR__BACKEND=openai_compatible GENERATOR__MODEL=gpt-5.6-luna uv run python app.py
+```
+
+`SETTINGS_FILE=settings.production.toml` selects another settings file. Misspelled keys and invalid values stop the app at startup with a validation error.
 
 ## Testing
 

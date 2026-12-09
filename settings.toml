@@ -1,0 +1,11 @@
+# Secrets (API keys) go in .env. Environment variables override any value,
+# e.g. GENERATOR__BACKEND=openai_compatible.
+
+[app]
+log_level = "INFO"
+
+[generator]
+backend = "transformers"  # transformers | openai_compatible
+model = "Qwen/Qwen3-1.7B"
+# base_url = "http://localhost:8000/v1"  # openai_compatible only; unset = api.openai.com
+max_new_tokens = 512

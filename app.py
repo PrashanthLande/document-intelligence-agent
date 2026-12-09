@@ -35,6 +35,8 @@ logger = logging.getLogger(__name__)
 
 # Models are loaded once at startup and shared by all users.
 settings = Settings()
+logging.basicConfig()
+logger.setLevel(settings.app.log_level)
 loader = DocumentLoader()
 chunker = DocumentChunker()
 embedder = DocumentEmbedder()
