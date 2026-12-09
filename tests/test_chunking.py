@@ -10,7 +10,7 @@ from docling_core.types.doc import (
 )
 
 from document_intelligence_agent.chunking.chunker import Chunk, DocumentChunker
-
+from document_intelligence_agent.config import ChunkingSettings, EmbeddingSettings
 
 FIXTURE = Path("tests/fixtures/docling_technical_report.pdf")
 
@@ -20,7 +20,7 @@ EMBEDDING_MODEL_LIMIT = 256
 
 @pytest.fixture(scope="module")
 def chunker() -> DocumentChunker:
-    return DocumentChunker()
+    return DocumentChunker(ChunkingSettings(), EmbeddingSettings().model)
 
 
 @pytest.fixture(scope="module")

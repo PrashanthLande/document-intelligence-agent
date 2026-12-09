@@ -11,6 +11,12 @@ vlm_preset = "granite_docling_v2_500m"  # vlm only
 # url = "http://localhost:5001"  # docling_serve only
 # timeout_seconds = 600  # docling_serve only; raise for long documents or slow servers
 
+[chunking]
+max_tokens = 248  # must fit the embedding model's input (MiniLM: 256 incl. 2 special tokens)
+
+[embedding]
+model = "sentence-transformers/all-MiniLM-L6-v2"  # also the chunker's tokenizer
+
 [generator]
 backend = "transformers"  # transformers | openai_compatible
 model = "Qwen/Qwen3-1.7B"

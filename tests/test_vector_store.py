@@ -2,22 +2,22 @@ import json
 from pathlib import Path
 
 from document_intelligence_agent.chunking.chunker import Chunk, DocumentChunker
+from document_intelligence_agent.config import ChunkingSettings, EmbeddingSettings
 from document_intelligence_agent.embeddings.embedder import DocumentEmbedder
 from document_intelligence_agent.vector_store.chroma_store import (
     ChromaVectorStore,
 )
 
-
 FIXTURE = Path("tests/fixtures/docling_technical_report.pdf")
 
 
 def test_vector_store(document):
-    chunks = DocumentChunker().chunk(
+    chunks = DocumentChunker(ChunkingSettings(), EmbeddingSettings().model).chunk(
         document,
         document_id=FIXTURE.name,
     )
 
-    embedder = DocumentEmbedder()
+    embedder = DocumentEmbedder(EmbeddingSettings())
     embeddings = embedder.embed_chunks(chunks)
 
     store = ChromaVectorStore(
@@ -37,12 +37,12 @@ def test_vector_store(document):
 
 
 def test_vector_store_preserves_provenance(document):
-    chunks = DocumentChunker().chunk(
+    chunks = DocumentChunker(ChunkingSettings(), EmbeddingSettings().model).chunk(
         document,
         document_id=FIXTURE.name,
     )
 
-    embedder = DocumentEmbedder()
+    embedder = DocumentEmbedder(EmbeddingSettings())
     embeddings = embedder.embed_chunks(chunks)
 
     store = ChromaVectorStore(

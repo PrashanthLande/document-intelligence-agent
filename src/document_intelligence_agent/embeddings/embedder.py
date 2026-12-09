@@ -1,16 +1,14 @@
 from sentence_transformers import SentenceTransformer
 
 from document_intelligence_agent.chunking.chunker import Chunk
+from document_intelligence_agent.config import EmbeddingSettings
 
 
 class DocumentEmbedder:
     """Generate embeddings for document chunks."""
 
-    def __init__(
-            self,
-            model_name: str = "sentence-transformers/all-MiniLM-L6-v2",
-    ) -> None:
-        self.model = SentenceTransformer(model_name)
+    def __init__(self, settings: EmbeddingSettings) -> None:
+        self.model = SentenceTransformer(settings.model)
 
     def embed_chunks(self, chunks: list[Chunk]) -> list[list[float]]:
         """Generate one normalized embedding vector for each chunk.

@@ -1,6 +1,7 @@
 from pathlib import Path
 
 from document_intelligence_agent.chunking.chunker import DocumentChunker
+from document_intelligence_agent.config import ChunkingSettings, EmbeddingSettings
 from document_intelligence_agent.embeddings.embedder import DocumentEmbedder
 from document_intelligence_agent.rag.generator import RAGGenerator
 from document_intelligence_agent.rag.pipeline import RAGPipeline
@@ -16,12 +17,12 @@ FIXTURE = Path("tests/fixtures/docling_technical_report.pdf")
 
 
 def test_rag_pipeline(document, fake_llm):
-    chunks = DocumentChunker().chunk(
+    chunks = DocumentChunker(ChunkingSettings(), EmbeddingSettings().model).chunk(
         document,
         document_id=FIXTURE.name,
     )
 
-    embedder = DocumentEmbedder()
+    embedder = DocumentEmbedder(EmbeddingSettings())
 
     embeddings = embedder.embed_chunks(chunks)
 

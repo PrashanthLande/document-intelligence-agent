@@ -1,6 +1,7 @@
 from pathlib import Path
 
 from document_intelligence_agent.chunking.chunker import DocumentChunker
+from document_intelligence_agent.config import ChunkingSettings, EmbeddingSettings
 from document_intelligence_agent.embeddings.embedder import DocumentEmbedder
 from document_intelligence_agent.reranking.reranker import (
     DocumentReranker,
@@ -17,13 +18,13 @@ def test_retrieval_and_reranking(document):
     # 1. Load document
 
     # 2. Create provenance-aware chunks
-    chunks = DocumentChunker().chunk(
+    chunks = DocumentChunker(ChunkingSettings(), EmbeddingSettings().model).chunk(
         document,
         document_id=FIXTURE.name,
     )
 
     # 3. Generate embeddings
-    embedder = DocumentEmbedder()
+    embedder = DocumentEmbedder(EmbeddingSettings())
 
     embeddings = embedder.embed_chunks(chunks)
 
@@ -64,25 +65,15 @@ def test_retrieval_and_reranking(document):
     # 7. Validate reranked results
     assert len(reranked) == 3
 
-    assert all(
-        "rerank_score" in result
-        for result in reranked
-    )
+    assert all("rerank_score" in result for result in reranked)
 
-    assert all(
-        result["text"]
-        for result in reranked
-    )
+    assert all(result["text"] for result in reranked)
 
-    assert all(
-        result["metadata"]
-        for result in reranked
-    )
+    assert all(result["metadata"] for result in reranked)
 
     # Higher rerank score means higher relevance.
     assert (
-            reranked[0]["rerank_score"]
-            >= reranked[1]["rerank_score"]
-            >= reranked[2]["rerank_score"]
+        reranked[0]["rerank_score"]
+        >= reranked[1]["rerank_score"]
+        >= reranked[2]["rerank_score"]
     )
-

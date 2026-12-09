@@ -35,6 +35,16 @@ class ParserSettings(SettingsSection):
     timeout_seconds: float = 600
 
 
+class ChunkingSettings(SettingsSection):
+    # Must fit the embedding model's input limit, leaving room for its
+    # special tokens and the few tokens HybridChunker can overshoot by.
+    max_tokens: int = 248
+
+
+class EmbeddingSettings(SettingsSection):
+    model: str = "sentence-transformers/all-MiniLM-L6-v2"
+
+
 class GeneratorSettings(SettingsSection):
     backend: Literal["transformers", "openai_compatible"] = "transformers"
     model: str = "Qwen/Qwen3-1.7B"
@@ -54,6 +64,8 @@ class Settings(BaseSettings):
 
     app: AppSettings = AppSettings()
     parser: ParserSettings = ParserSettings()
+    chunking: ChunkingSettings = ChunkingSettings()
+    embedding: EmbeddingSettings = EmbeddingSettings()
     generator: GeneratorSettings = GeneratorSettings()
 
     @classmethod

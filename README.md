@@ -116,7 +116,7 @@ Chunks retain information such as:
 * Bounding box
 * Character span
 
-Chunks follow the document structure and are sized in tokens of the embedding model, so nothing is cut off when embedded. Each chunk is embedded together with its heading path. Tables are represented as "row, column = value" text with their caption, while retaining their source provenance.
+Chunks follow the document structure and are sized in tokens of the embedding model (`[embedding] model`), up to `[chunking] max_tokens`, so nothing is cut off when embedded. Each chunk is embedded together with its heading path. Tables are represented as "row, column = value" text with their caption, while retaining their source provenance.
 
 ### Embeddings
 
