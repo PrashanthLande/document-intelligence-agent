@@ -20,15 +20,17 @@ import gradio as gr
 
 from document_intelligence_agent.chunking.chunker import DocumentChunker
 from document_intelligence_agent.config import Settings
-from document_intelligence_agent.factory import build_embedder, build_generator
+from document_intelligence_agent.factory import (
+    build_embedder,
+    build_generator,
+    build_qdrant_client,
+)
 from document_intelligence_agent.ingestion.loader import DocumentLoader
 from document_intelligence_agent.rag.generator import RAGGenerator
 from document_intelligence_agent.rag.pipeline import RAGPipeline
 from document_intelligence_agent.reranking.reranker import DocumentReranker
 from document_intelligence_agent.retrieval.retriever import Retriever
-from document_intelligence_agent.vector_store.chroma_store import (
-    ChromaVectorStore,
-)
+from document_intelligence_agent.vector_store.qdrant_store import QdrantVectorStore
 
 logger = logging.getLogger(__name__)
 
@@ -39,6 +41,7 @@ logger.setLevel(settings.app.log_level)
 loader = DocumentLoader(settings.parser)
 chunker = DocumentChunker(settings.chunking, settings.embedding.model)
 embedder = build_embedder(settings.embedding)
+qdrant = build_qdrant_client(settings.vector_store)
 reranker = DocumentReranker()
 generator = RAGGenerator(llm=build_generator(settings.generator))
 
@@ -121,7 +124,7 @@ def process_documents(
     if collection_name is None:
         collection_name = f"session-{uuid.uuid4().hex}"
 
-    store = ChromaVectorStore(collection_name=collection_name)
+    store = QdrantVectorStore(qdrant, collection_name)
 
     # Show every new file in the sources list straight away.
     sources = dict(sources)
@@ -189,7 +192,7 @@ def remove_source(
 ) -> Sources:
     """Remove one source from the session and from the vector store."""
     if collection_name is not None and sources[name]["status"] == "ready":
-        ChromaVectorStore(collection_name=collection_name).delete_document(name)
+        QdrantVectorStore(qdrant, collection_name).delete_document(name)
 
     return {
         other: info
@@ -262,7 +265,7 @@ def answer_question(
         reply = "Please tick at least one ready source to search."
         return history + [{"role": "assistant", "content": reply}], gr.skip()
 
-    store = ChromaVectorStore(collection_name=collection_name)
+    store = QdrantVectorStore(qdrant, collection_name)
     pipeline = RAGPipeline(
         retriever=Retriever(embedder=embedder, vector_store=store),
         reranker=reranker,
@@ -277,9 +280,9 @@ def answer_question(
     )
 
 
-def format_pages(page_numbers: str) -> str:
-    """Turn stored page numbers like "1,2" into "Pages 1–2"."""
-    pages = sorted(int(page) for page in page_numbers.split(",") if page)
+def format_pages(page_numbers: list[int]) -> str:
+    """Turn page numbers like [1, 2] into "Pages 1–2"."""
+    pages = sorted(page_numbers)
 
     if not pages:
         return "Page unknown"
@@ -312,7 +315,7 @@ def format_evidence(question: str, evidence: list[dict]) -> str:
 
     for index, item in enumerate(evidence, start=1):
         metadata = item["metadata"]
-        details = format_pages(metadata.get("page_numbers") or "")
+        details = format_pages(metadata["page_numbers"])
 
         if metadata.get("section"):
             details += f" · {metadata['section']}"

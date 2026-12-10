@@ -1,8 +1,13 @@
 """Build pipeline components from settings."""
 
 from pydantic import SecretStr
+from qdrant_client import QdrantClient
 
-from document_intelligence_agent.config import EmbeddingSettings, GeneratorSettings
+from document_intelligence_agent.config import (
+    EmbeddingSettings,
+    GeneratorSettings,
+    VectorStoreSettings,
+)
 from document_intelligence_agent.embeddings.embedder import (
     Embedder,
     OpenAICompatibleEmbedder,
@@ -25,6 +30,10 @@ def build_embedder(settings: EmbeddingSettings) -> Embedder:
         api_key=_secret(settings.api_key),
         batch_size=settings.batch_size,
     )
+
+
+def build_qdrant_client(settings: VectorStoreSettings) -> QdrantClient:
+    return QdrantClient(location=settings.location, api_key=_secret(settings.api_key))
 
 
 def build_generator(settings: GeneratorSettings) -> Generator:

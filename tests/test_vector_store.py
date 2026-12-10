@@ -1,72 +1,40 @@
-import json
 from pathlib import Path
+
+from qdrant_client import QdrantClient
 
 from document_intelligence_agent.chunking.chunker import Chunk, DocumentChunker
 from document_intelligence_agent.config import ChunkingSettings, EmbeddingSettings
 from document_intelligence_agent.factory import build_embedder
-from document_intelligence_agent.vector_store.chroma_store import (
-    ChromaVectorStore,
-)
+from document_intelligence_agent.vector_store.qdrant_store import QdrantVectorStore
 
 FIXTURE = Path("tests/fixtures/docling_technical_report.pdf")
 
 
-def test_vector_store(document):
+def make_store() -> QdrantVectorStore:
+    return QdrantVectorStore(QdrantClient(location=":memory:"), "test")
+
+
+def stored_payloads(store: QdrantVectorStore) -> list[dict]:
+    points, _ = store.client.scroll(store.collection_name, limit=1000)
+    return [point.payload or {} for point in points]
+
+
+def test_vector_store_keeps_chunks_with_provenance(document):
     chunks = DocumentChunker(ChunkingSettings(), EmbeddingSettings().model).chunk(
         document,
         document_id=FIXTURE.name,
     )
+    store = make_store()
 
-    embedder = build_embedder(EmbeddingSettings())
-    embeddings = embedder.embed_chunks(chunks)
+    store.add(chunks, build_embedder(EmbeddingSettings()).embed_chunks(chunks))
 
-    store = ChromaVectorStore(
-        collection_name="test_document_chunks",
-    )
+    payloads = stored_payloads(store)
 
-    store.add(
-        chunks=chunks,
-        embeddings=embeddings,
-    )
+    assert len(payloads) == len(chunks)
 
-    result = store.collection.get()
-
-    assert len(result["ids"]) == len(chunks)
-    assert len(result["documents"]) == len(chunks)
-    assert len(result["metadatas"]) == len(chunks)
-
-
-def test_vector_store_preserves_provenance(document):
-    chunks = DocumentChunker(ChunkingSettings(), EmbeddingSettings().model).chunk(
-        document,
-        document_id=FIXTURE.name,
-    )
-
-    embedder = build_embedder(EmbeddingSettings())
-    embeddings = embedder.embed_chunks(chunks)
-
-    store = ChromaVectorStore(
-        collection_name="test_provenance",
-    )
-
-    store.add(
-        chunks=chunks,
-        embeddings=embeddings,
-    )
-
-    result = store.collection.get()
-
-    assert len(result["metadatas"]) == len(chunks)
-
-    for metadata in result["metadatas"]:
-        provenance = json.loads(metadata["provenance"])
-
-        assert isinstance(provenance, list)
-        assert provenance
-        assert "page" in provenance[0]
-        assert "bbox" in provenance[0]
-        assert "coord_origin" in provenance[0]
-        assert "charspan" in provenance[0]
+    for payload in payloads:
+        assert payload["provenance"]
+        assert {"page", "bbox", "coord_origin", "charspan"} <= payload["provenance"][0].keys()
 
 
 def make_chunk(document_id: str, text: str) -> Chunk:
@@ -82,10 +50,8 @@ def make_chunk(document_id: str, text: str) -> Chunk:
     )
 
 
-def make_two_document_store(collection_name: str) -> ChromaVectorStore:
-    """A store with two chunks from a.pdf and one from b.pdf."""
-    store = ChromaVectorStore(collection_name=collection_name)
-
+def make_two_document_store() -> QdrantVectorStore:
+    store = make_store()
     store.add(
         chunks=[
             make_chunk("a.pdf", "first chunk of a"),
@@ -94,40 +60,45 @@ def make_two_document_store(collection_name: str) -> ChromaVectorStore:
         ],
         embeddings=[[1.0, 0.0], [0.9, 0.1], [0.8, 0.2]],
     )
-
     return store
 
 
-def result_document_ids(result) -> set[str]:
-    return {metadata["document_id"] for metadata in result["metadatas"][0]}
+def result_document_ids(hits) -> set[str]:
+    return {payload["document_id"] for payload, _ in hits}
 
 
 def test_search_without_filter_searches_all_documents():
-    store = make_two_document_store("test_search_all")
+    hits = make_two_document_store().search("chunk", [1.0, 0.0], top_k=3)
 
-    result = store.search(query_embedding=[1.0, 0.0], top_k=3)
-
-    assert result_document_ids(result) == {"a.pdf", "b.pdf"}
+    assert result_document_ids(hits) == {"a.pdf", "b.pdf"}
 
 
 def test_search_filters_by_document_ids():
-    store = make_two_document_store("test_search_filter")
+    hits = make_two_document_store().search("chunk", [1.0, 0.0], top_k=3, document_ids=["b.pdf"])
 
-    result = store.search(
-        query_embedding=[1.0, 0.0],
-        top_k=3,
-        document_ids=["b.pdf"],
-    )
-
-    assert result_document_ids(result) == {"b.pdf"}
-    assert len(result["ids"][0]) == 1
+    assert result_document_ids(hits) == {"b.pdf"}
+    assert len(hits) == 1
 
 
 def test_delete_document_removes_only_its_chunks():
-    store = make_two_document_store("test_delete_document")
+    store = make_two_document_store()
 
     store.delete_document("a.pdf")
 
-    remaining = store.collection.get()
+    assert {payload["document_id"] for payload in stored_payloads(store)} == {"b.pdf"}
 
-    assert {m["document_id"] for m in remaining["metadatas"]} == {"b.pdf"}
+
+def test_search_finds_exact_keyword_that_embedding_ranks_last():
+    store = make_store()
+    store.add(
+        chunks=[
+            make_chunk("a.pdf", "the service starts normally"),
+            make_chunk("a.pdf", "startup takes a few seconds"),
+            make_chunk("a.pdf", "error XJ-42 means the license expired"),
+        ],
+        embeddings=[[1.0, 0.0], [0.9, 0.1], [0.0, 1.0]],
+    )
+
+    hits = store.search("what does XJ-42 mean", [1.0, 0.0], top_k=2)
+
+    assert "error XJ-42 means the license expired" in {payload["text"] for payload, _ in hits}

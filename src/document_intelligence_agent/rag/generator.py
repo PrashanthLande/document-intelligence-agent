@@ -28,8 +28,8 @@ class RAGGenerator:
                 f"""
 Evidence {index}
 Document: {metadata.get("document_id", "unknown")}
-Page: {metadata.get("page_numbers", "unknown")}
-Section: {metadata.get("section", "unknown")}
+Page: {", ".join(str(page) for page in metadata["page_numbers"]) or "unknown"}
+Section: {metadata["section"] or "unknown"}
 
 Text:
 {result["text"]}

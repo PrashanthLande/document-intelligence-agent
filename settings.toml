@@ -20,6 +20,9 @@ model = "sentence-transformers/all-MiniLM-L6-v2"  # also the chunker's tokenizer
 # base_url = "http://localhost:8080/v1"  # openai_compatible only; unset = api.openai.com
 # batch_size = 32  # openai_compatible only; texts per request, must not exceed the server's limit
 
+[vector_store]
+location = ":memory:"  # ":memory:" (in-process, lost on restart) | a Qdrant server URL, e.g. http://localhost:6333
+
 [generator]
 backend = "transformers"  # transformers | openai_compatible
 model = "Qwen/Qwen3-1.7B"

@@ -156,7 +156,7 @@ The same embedding space is used to represent user queries so that semantic simi
 
 Embeddings and their associated metadata are stored in a vector database.
 
-The current implementation uses ChromaDB.
+The current implementation uses Qdrant, with hybrid search: embedding similarity and BM25 keyword match, fused by Reciprocal Rank Fusion.
 
 The vector store is an infrastructure component and should not determine the behavior of higher-level retrieval or answer-generation logic.
 
@@ -257,7 +257,7 @@ Domain Components
 Infrastructure
 ```
 
-Infrastructure implementations such as ChromaDB and model clients should remain replaceable behind focused component interfaces where practical.
+Infrastructure implementations such as Qdrant and model clients should remain replaceable behind focused component interfaces where practical.
 
 Domain components should not depend on presentation concerns.
 

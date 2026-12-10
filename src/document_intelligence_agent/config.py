@@ -50,6 +50,13 @@ class EmbeddingSettings(SettingsSection):
     batch_size: int = 32
 
 
+class VectorStoreSettings(SettingsSection):
+    # ":memory:" (in-process) or a Qdrant server URL.
+    location: str = ":memory:"
+    # Qdrant Cloud only.
+    api_key: SecretStr | None = None
+
+
 class GeneratorSettings(SettingsSection):
     backend: Literal["transformers", "openai_compatible"] = "transformers"
     model: str = "Qwen/Qwen3-1.7B"
@@ -71,6 +78,7 @@ class Settings(BaseSettings):
     parser: ParserSettings = ParserSettings()
     chunking: ChunkingSettings = ChunkingSettings()
     embedding: EmbeddingSettings = EmbeddingSettings()
+    vector_store: VectorStoreSettings = VectorStoreSettings()
     generator: GeneratorSettings = GeneratorSettings()
 
     @classmethod

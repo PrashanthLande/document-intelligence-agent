@@ -54,7 +54,7 @@ The current document intelligence pipeline follows a deterministic retrieval-aug
                        │
                        ▼
                 ┌─────────────┐
-                │  ChromaDB   │
+                │   Qdrant    │
                 └──────┬──────┘
                        │
                        ▼
@@ -141,7 +141,14 @@ EMBEDDING__BACKEND=openai_compatible EMBEDDING__BASE_URL=http://localhost:8080/v
 
 ### Vector Store
 
-ChromaDB stores document embeddings together with the metadata required to retrieve and trace source evidence.
+Qdrant stores each chunk with its provenance and two vectors: the embedding, for matching by meaning, and a BM25 keyword vector, for exact words such as names, numbers and codes. A search runs both and merges the two rankings with Reciprocal Rank Fusion.
+
+The `[vector_store]` section of `settings.toml` sets `location`: `:memory:` (in-process, lost on restart) or the URL of a Qdrant server. The API key for Qdrant Cloud goes in `.env` as `VECTOR_STORE__API_KEY`. To run a Qdrant server:
+
+```bash
+docker run -p 6333:6333 qdrant/qdrant
+VECTOR_STORE__LOCATION=http://localhost:6333 uv run python app.py
+```
 
 ### Retrieval
 
@@ -222,7 +229,7 @@ Each component should be independently understandable and testable before being 
 | Document Processing | Docling, in-process or docling-serve, standard or VLM pipeline, chosen by config |
 | Chunking            | Docling HybridChunker, mapped to provenance-aware chunks |
 | Embeddings          | Sentence Transformers (local) or any OpenAI-compatible API such as TEI, chosen by config |
-| Vector Database     | ChromaDB                              |
+| Vector Database     | Qdrant, in-process or server, hybrid search (embeddings + BM25, fused by RRF) |
 | Retrieval           | Custom retrieval component            |
 | Reranking           | Sentence Transformers CrossEncoder    |
 | RAG                 | Transformers (local) or any OpenAI-compatible API, chosen by config |
@@ -244,7 +251,7 @@ src/
     ├── embeddings/
     │   └── embedder.py
     ├── vector_store/
-    │   └── chroma_store.py
+    │   └── qdrant_store.py
     ├── retrieval/
     │   └── retriever.py
     ├── reranking/

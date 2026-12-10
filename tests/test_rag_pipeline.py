@@ -1,17 +1,19 @@
 from pathlib import Path
 
 from document_intelligence_agent.chunking.chunker import DocumentChunker
-from document_intelligence_agent.config import ChunkingSettings, EmbeddingSettings
-from document_intelligence_agent.factory import build_embedder
+from document_intelligence_agent.config import (
+    ChunkingSettings,
+    EmbeddingSettings,
+    VectorStoreSettings,
+)
+from document_intelligence_agent.factory import build_embedder, build_qdrant_client
 from document_intelligence_agent.rag.generator import RAGGenerator
 from document_intelligence_agent.rag.pipeline import RAGPipeline
 from document_intelligence_agent.reranking.reranker import (
     DocumentReranker,
 )
 from document_intelligence_agent.retrieval.retriever import Retriever
-from document_intelligence_agent.vector_store.chroma_store import (
-    ChromaVectorStore,
-)
+from document_intelligence_agent.vector_store.qdrant_store import QdrantVectorStore
 
 FIXTURE = Path("tests/fixtures/docling_technical_report.pdf")
 
@@ -26,9 +28,7 @@ def test_rag_pipeline(document, fake_llm):
 
     embeddings = embedder.embed_chunks(chunks)
 
-    store = ChromaVectorStore(
-        collection_name="test_rag_pipeline",
-    )
+    store = QdrantVectorStore(build_qdrant_client(VectorStoreSettings()), "test_rag_pipeline")
 
     store.add(
         chunks=chunks,

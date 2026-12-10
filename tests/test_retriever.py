@@ -1,12 +1,14 @@
 from pathlib import Path
 
 from document_intelligence_agent.chunking.chunker import DocumentChunker
-from document_intelligence_agent.config import ChunkingSettings, EmbeddingSettings
-from document_intelligence_agent.factory import build_embedder
-from document_intelligence_agent.retrieval.retriever import Retriever
-from document_intelligence_agent.vector_store.chroma_store import (
-    ChromaVectorStore,
+from document_intelligence_agent.config import (
+    ChunkingSettings,
+    EmbeddingSettings,
+    VectorStoreSettings,
 )
+from document_intelligence_agent.factory import build_embedder, build_qdrant_client
+from document_intelligence_agent.retrieval.retriever import Retriever
+from document_intelligence_agent.vector_store.qdrant_store import QdrantVectorStore
 
 FIXTURE = Path("tests/fixtures/docling_technical_report.pdf")
 
@@ -21,9 +23,7 @@ def test_retriever(document):
 
     embeddings = embedder.embed_chunks(chunks)
 
-    store = ChromaVectorStore(
-        collection_name="test_retriever",
-    )
+    store = QdrantVectorStore(build_qdrant_client(VectorStoreSettings()), "test_retriever")
 
     store.add(
         chunks=chunks,
@@ -44,4 +44,4 @@ def test_retriever(document):
 
     assert results[0]["text"]
     assert results[0]["metadata"]
-    assert results[0]["distance"] is not None
+    assert results[0]["score"] is not None

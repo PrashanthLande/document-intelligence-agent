@@ -1,15 +1,17 @@
 from pathlib import Path
 
 from document_intelligence_agent.chunking.chunker import DocumentChunker
-from document_intelligence_agent.config import ChunkingSettings, EmbeddingSettings
-from document_intelligence_agent.factory import build_embedder
+from document_intelligence_agent.config import (
+    ChunkingSettings,
+    EmbeddingSettings,
+    VectorStoreSettings,
+)
+from document_intelligence_agent.factory import build_embedder, build_qdrant_client
 from document_intelligence_agent.reranking.reranker import (
     DocumentReranker,
 )
 from document_intelligence_agent.retrieval.retriever import Retriever
-from document_intelligence_agent.vector_store.chroma_store import (
-    ChromaVectorStore,
-)
+from document_intelligence_agent.vector_store.qdrant_store import QdrantVectorStore
 
 FIXTURE = Path("tests/fixtures/docling_technical_report.pdf")
 
@@ -29,9 +31,7 @@ def test_retrieval_and_reranking(document):
     embeddings = embedder.embed_chunks(chunks)
 
     # 4. Store chunks and embeddings
-    store = ChromaVectorStore(
-        collection_name="test_retrieval_reranking",
-    )
+    store = QdrantVectorStore(build_qdrant_client(VectorStoreSettings()), "test_retrieval_reranking")
 
     store.add(
         chunks=chunks,
