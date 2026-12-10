@@ -21,7 +21,6 @@ class RAGPipeline:
     def answer(
             self,
             query: str,
-            retrieval_k: int = 20,
             rerank_k: int = 3,
             document_ids: list[str] | None = None,
     ) -> dict[str, Any]:
@@ -30,11 +29,7 @@ class RAGPipeline:
         If `document_ids` is given, only those documents are searched.
         """
 
-        retrieved = self.retriever.retrieve(
-            query=query,
-            top_k=retrieval_k,
-            document_ids=document_ids,
-        )
+        retrieved = self.retriever.retrieve(query, document_ids=document_ids)
 
         reranked = self.reranker.rerank(
             query=query,

@@ -35,10 +35,7 @@ def test_rag_pipeline(document, fake_llm):
         embeddings=embeddings,
     )
 
-    retriever = Retriever(
-        embedder=embedder,
-        vector_store=store,
-    )
+    retriever = Retriever(embedder, store, top_k=5)
 
     reranker = DocumentReranker()
 
@@ -52,7 +49,6 @@ def test_rag_pipeline(document, fake_llm):
 
     result = pipeline.answer(
         query="What is Docling?",
-        retrieval_k=5,
         rerank_k=3,
     )
 
@@ -66,11 +62,8 @@ def test_rag_pipeline(document, fake_llm):
     assert len(result["evidence"]) == 3
 
     for evidence in result["evidence"]:
-        assert evidence["text"]
-        assert evidence["metadata"]
-        assert "provenance" in evidence["metadata"]
-        assert evidence["metadata"]["provenance"]
-        assert "rerank_score" in evidence
+        assert evidence.chunk.text
+        assert evidence.chunk.provenance
 
     for source in result["sources"]:
         assert source["document_id"]

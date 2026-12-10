@@ -154,6 +154,8 @@ VECTOR_STORE__LOCATION=http://localhost:6333 uv run python app.py
 
 A user query is embedded and used to retrieve potentially relevant document chunks from the vector store.
 
+Only the documents the user has selected are searched. `[retrieval] top_k` (default 20) sets how many candidates are passed on to reranking.
+
 ### Reranking
 
 Retrieved candidates are reranked using a cross-encoder so that the most relevant evidence can be selected for answer generation.

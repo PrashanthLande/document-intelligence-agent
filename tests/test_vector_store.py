@@ -64,7 +64,7 @@ def make_two_document_store() -> QdrantVectorStore:
 
 
 def result_document_ids(hits) -> set[str]:
-    return {payload["document_id"] for payload, _ in hits}
+    return {chunk.document_id for chunk, _ in hits}
 
 
 def test_search_without_filter_searches_all_documents():
@@ -101,4 +101,4 @@ def test_search_finds_exact_keyword_that_embedding_ranks_last():
 
     hits = store.search("what does XJ-42 mean", [1.0, 0.0], top_k=2)
 
-    assert "error XJ-42 means the license expired" in {payload["text"] for payload, _ in hits}
+    assert "error XJ-42 means the license expired" in {chunk.text for chunk, _ in hits}

@@ -1,6 +1,5 @@
 import uuid
 from dataclasses import asdict
-from typing import Any
 
 from qdrant_client import QdrantClient, models
 
@@ -60,11 +59,11 @@ class QdrantVectorStore:
             self,
             query: str,
             query_embedding: list[float],
-            top_k: int = 5,
+            top_k: int,
             document_ids: list[str] | None = None,
-    ) -> list[tuple[dict[str, Any], float]]:
-        """Returns (chunk payload, score) pairs, best first. If `document_ids`
-        is given, only those documents are searched."""
+    ) -> list[tuple[Chunk, float]]:
+        """Returns (chunk, score) pairs, best first. If `document_ids` is
+        given, only those documents are searched."""
         points = self.client.query_points(
             self.collection_name,
             prefetch=[
@@ -84,7 +83,7 @@ class QdrantVectorStore:
             limit=top_k,
             with_payload=True,
         ).points
-        return [(point.payload or {}, point.score) for point in points]
+        return [(Chunk(**(point.payload or {})), point.score) for point in points]
 
 
 def _documents_filter(document_ids: list[str]) -> models.Filter:

@@ -29,7 +29,7 @@ from document_intelligence_agent.ingestion.loader import DocumentLoader
 from document_intelligence_agent.rag.generator import RAGGenerator
 from document_intelligence_agent.rag.pipeline import RAGPipeline
 from document_intelligence_agent.reranking.reranker import DocumentReranker
-from document_intelligence_agent.retrieval.retriever import Retriever
+from document_intelligence_agent.retrieval.retriever import RetrievedChunk, Retriever
 from document_intelligence_agent.vector_store.qdrant_store import QdrantVectorStore
 
 logger = logging.getLogger(__name__)
@@ -267,7 +267,7 @@ def answer_question(
 
     store = QdrantVectorStore(qdrant, collection_name)
     pipeline = RAGPipeline(
-        retriever=Retriever(embedder=embedder, vector_store=store),
+        retriever=Retriever(embedder, store, settings.retrieval.top_k),
         reranker=reranker,
         generator=generator,
     )
@@ -306,7 +306,7 @@ def shorten(text: str, limit: int = SNIPPET_CHARS) -> str:
     return text[:limit].rsplit(" ", 1)[0] + "…"
 
 
-def format_evidence(question: str, evidence: list[dict]) -> str:
+def format_evidence(question: str, evidence: list[RetrievedChunk]) -> str:
     """Render reranked evidence as HTML cards, one per source.
 
     All document text is escaped, since it comes from user uploads.
@@ -314,21 +314,21 @@ def format_evidence(question: str, evidence: list[dict]) -> str:
     cards = []
 
     for index, item in enumerate(evidence, start=1):
-        metadata = item["metadata"]
-        details = format_pages(metadata["page_numbers"])
+        chunk = item.chunk
+        details = format_pages(chunk.page_numbers)
 
-        if metadata.get("section"):
-            details += f" · {metadata['section']}"
+        if chunk.section:
+            details += f" · {chunk.section}"
 
         cards.append(
             '<div class="evidence-card">'
             '<div class="evidence-header">'
             f'<span class="evidence-number">{index}</span>'
             f'<span class="evidence-document">'
-            f"{html.escape(str(metadata.get('document_id')))}</span>"
+            f"{html.escape(chunk.document_id)}</span>"
             "</div>"
             f'<div class="evidence-details">{html.escape(details)}</div>'
-            f'<p class="evidence-snippet">{html.escape(shorten(item["text"]))}</p>'
+            f'<p class="evidence-snippet">{html.escape(shorten(chunk.text))}</p>'
             "</div>"
         )
 

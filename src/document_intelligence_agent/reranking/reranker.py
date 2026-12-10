@@ -1,4 +1,8 @@
+from dataclasses import replace
+
 from sentence_transformers import CrossEncoder
+
+from document_intelligence_agent.retrieval.retriever import RetrievedChunk
 
 
 class DocumentReranker:
@@ -13,30 +17,16 @@ class DocumentReranker:
     def rerank(
             self,
             query: str,
-            results: list[dict],
+            results: list[RetrievedChunk],
             top_k: int = 5,
-    ) -> list[dict]:
+    ) -> list[RetrievedChunk]:
         """Rerank retrieval results for a query."""
-        pairs = [
-            (query, result["text"])
-            for result in results
+        scores = self.model.predict([(query, result.chunk.text) for result in results])
+
+        reranked = [
+            replace(result, score=float(score))
+            for result, score in zip(results, scores)
         ]
-
-        scores = self.model.predict(pairs)
-
-        reranked = []
-
-        for result, score in zip(results, scores):
-            reranked.append(
-                {
-                    **result,
-                    "rerank_score": float(score),
-                }
-            )
-
-        reranked.sort(
-            key=lambda result: result["rerank_score"],
-            reverse=True,
-        )
+        reranked.sort(key=lambda result: result.score, reverse=True)
 
         return reranked[:top_k]

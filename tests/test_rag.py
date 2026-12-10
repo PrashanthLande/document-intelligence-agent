@@ -1,21 +1,23 @@
+from document_intelligence_agent.chunking.chunker import Chunk
 from document_intelligence_agent.rag.generator import RAGGenerator
+from document_intelligence_agent.retrieval.retriever import RetrievedChunk
 
 
 def test_rag_generator(fake_llm):
     generator = RAGGenerator(llm=fake_llm)
 
-    evidence = [
-        {
-            "text": "Docling is a document processing framework.",
-            "metadata": {
-                "document_id": "example.pdf",
-                "page_numbers": [1],
-                "section": "Introduction",
-                "item_types": ["text"],
-                "provenance": [{"page": 1, "bbox": {"left": 10, "top": 20, "right": 100, "bottom": 40}, "coord_origin": "BOTTOMLEFT", "charspan": [0, 10]}],
-            },
-        }
-    ]
+    text = "Docling is a document processing framework."
+    chunk = Chunk(
+        text=text,
+        document_id="example.pdf",
+        page_numbers=[1],
+        section="Introduction",
+        item_types=["text"],
+        provenance=[{"page": 1, "bbox": {"left": 10, "top": 20, "right": 100, "bottom": 40}, "coord_origin": "BOTTOMLEFT", "charspan": [0, 10]}],
+        headings=["Introduction"],
+        embedding_text=text,
+    )
+    evidence = [RetrievedChunk(chunk, 1.0)]
     result = generator.generate(
         query="What is Docling?",
         evidence=evidence,
@@ -37,4 +39,4 @@ def test_rag_generator(fake_llm):
     assert source["document_id"] == "example.pdf"
     assert source["page_numbers"] == [1]
     assert source["section"] == "Introduction"
-    assert source["provenance"] == evidence[0]["metadata"]["provenance"]
+    assert source["provenance"] == chunk.provenance

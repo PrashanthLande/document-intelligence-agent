@@ -39,17 +39,11 @@ def test_retrieval_and_reranking(document):
     )
 
     # 5. Retrieve initial candidates
-    retriever = Retriever(
-        embedder=embedder,
-        vector_store=store,
-    )
+    retriever = Retriever(embedder, store, top_k=5)
 
     query = "What is Docling?"
 
-    results = retriever.retrieve(
-        query=query,
-        top_k=5,
-    )
+    results = retriever.retrieve(query)
 
     assert len(results) == 5
 
@@ -65,15 +59,7 @@ def test_retrieval_and_reranking(document):
     # 7. Validate reranked results
     assert len(reranked) == 3
 
-    assert all("rerank_score" in result for result in reranked)
-
-    assert all(result["text"] for result in reranked)
-
-    assert all(result["metadata"] for result in reranked)
+    assert all(result.chunk.text for result in reranked)
 
     # Higher rerank score means higher relevance.
-    assert (
-        reranked[0]["rerank_score"]
-        >= reranked[1]["rerank_score"]
-        >= reranked[2]["rerank_score"]
-    )
+    assert reranked[0].score >= reranked[1].score >= reranked[2].score

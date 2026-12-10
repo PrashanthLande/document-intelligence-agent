@@ -57,6 +57,11 @@ class VectorStoreSettings(SettingsSection):
     api_key: SecretStr | None = None
 
 
+class RetrievalSettings(SettingsSection):
+    # Candidates passed to the reranker.
+    top_k: int = 20
+
+
 class GeneratorSettings(SettingsSection):
     backend: Literal["transformers", "openai_compatible"] = "transformers"
     model: str = "Qwen/Qwen3-1.7B"
@@ -79,6 +84,7 @@ class Settings(BaseSettings):
     chunking: ChunkingSettings = ChunkingSettings()
     embedding: EmbeddingSettings = EmbeddingSettings()
     vector_store: VectorStoreSettings = VectorStoreSettings()
+    retrieval: RetrievalSettings = RetrievalSettings()
     generator: GeneratorSettings = GeneratorSettings()
 
     @classmethod

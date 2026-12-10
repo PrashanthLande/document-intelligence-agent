@@ -23,6 +23,9 @@ model = "sentence-transformers/all-MiniLM-L6-v2"  # also the chunker's tokenizer
 [vector_store]
 location = ":memory:"  # ":memory:" (in-process, lost on restart) | a Qdrant server URL, e.g. http://localhost:6333
 
+[retrieval]
+top_k = 20  # candidates passed to the reranker
+
 [generator]
 backend = "transformers"  # transformers | openai_compatible
 model = "Qwen/Qwen3-1.7B"

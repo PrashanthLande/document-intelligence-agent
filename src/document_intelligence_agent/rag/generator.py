@@ -1,6 +1,7 @@
 from typing import Any
 
 from document_intelligence_agent.rag.llm import Generator
+from document_intelligence_agent.retrieval.retriever import RetrievedChunk
 
 
 class RAGGenerator:
@@ -15,24 +16,24 @@ class RAGGenerator:
     def generate(
             self,
             query: str,
-            evidence: list[dict[str, Any]],
+            evidence: list[RetrievedChunk],
     ) -> dict[str, Any]:
         """Generate a grounded answer and return its source evidence."""
 
         context_parts = []
 
         for index, result in enumerate(evidence, start=1):
-            metadata = result["metadata"]
+            chunk = result.chunk
 
             context_parts.append(
                 f"""
 Evidence {index}
-Document: {metadata.get("document_id", "unknown")}
-Page: {", ".join(str(page) for page in metadata["page_numbers"]) or "unknown"}
-Section: {metadata["section"] or "unknown"}
+Document: {chunk.document_id}
+Page: {", ".join(str(page) for page in chunk.page_numbers) or "unknown"}
+Section: {chunk.section or "unknown"}
 
 Text:
-{result["text"]}
+{chunk.text}
 """.strip()
             )
 
@@ -60,15 +61,15 @@ Document evidence:
         sources = []
 
         for result in evidence:
-            metadata = result["metadata"]
+            chunk = result.chunk
 
             sources.append(
                 {
-                    "document_id": metadata.get("document_id"),
-                    "page_numbers": metadata.get("page_numbers"),
-                    "section": metadata.get("section"),
-                    "item_types": metadata.get("item_types"),
-                    "provenance": metadata.get("provenance"),
+                    "document_id": chunk.document_id,
+                    "page_numbers": chunk.page_numbers,
+                    "section": chunk.section,
+                    "item_types": chunk.item_types,
+                    "provenance": chunk.provenance,
                 }
             )
 
