@@ -1,6 +1,6 @@
 from typing import Any
 
-from document_intelligence_agent.embeddings.embedder import DocumentEmbedder
+from document_intelligence_agent.embeddings.embedder import Embedder
 from document_intelligence_agent.vector_store.chroma_store import (
     ChromaVectorStore,
 )
@@ -11,7 +11,7 @@ class Retriever:
 
     def __init__(
             self,
-            embedder: DocumentEmbedder,
+            embedder: Embedder,
             vector_store: ChromaVectorStore,
     ) -> None:
         self.embedder = embedder

@@ -20,8 +20,7 @@ import gradio as gr
 
 from document_intelligence_agent.chunking.chunker import DocumentChunker
 from document_intelligence_agent.config import Settings
-from document_intelligence_agent.embeddings.embedder import DocumentEmbedder
-from document_intelligence_agent.factory import build_generator
+from document_intelligence_agent.factory import build_embedder, build_generator
 from document_intelligence_agent.ingestion.loader import DocumentLoader
 from document_intelligence_agent.rag.generator import RAGGenerator
 from document_intelligence_agent.rag.pipeline import RAGPipeline
@@ -39,7 +38,7 @@ logging.basicConfig()
 logger.setLevel(settings.app.log_level)
 loader = DocumentLoader(settings.parser)
 chunker = DocumentChunker(settings.chunking, settings.embedding.model)
-embedder = DocumentEmbedder(settings.embedding)
+embedder = build_embedder(settings.embedding)
 reranker = DocumentReranker()
 generator = RAGGenerator(llm=build_generator(settings.generator))
 

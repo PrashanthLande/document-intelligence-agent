@@ -1,11 +1,30 @@
 """Build pipeline components from settings."""
 
-from document_intelligence_agent.config import GeneratorSettings
+from pydantic import SecretStr
+
+from document_intelligence_agent.config import EmbeddingSettings, GeneratorSettings
+from document_intelligence_agent.embeddings.embedder import (
+    Embedder,
+    OpenAICompatibleEmbedder,
+    SentenceTransformerEmbedder,
+)
 from document_intelligence_agent.rag.llm import (
     Generator,
     OpenAICompatibleGenerator,
     TransformersGenerator,
 )
+
+
+def build_embedder(settings: EmbeddingSettings) -> Embedder:
+    if settings.backend == "local":
+        return SentenceTransformerEmbedder(settings.model)
+
+    return OpenAICompatibleEmbedder(
+        model_name=settings.model,
+        base_url=settings.base_url,
+        api_key=_secret(settings.api_key),
+        batch_size=settings.batch_size,
+    )
 
 
 def build_generator(settings: GeneratorSettings) -> Generator:
@@ -16,10 +35,12 @@ def build_generator(settings: GeneratorSettings) -> Generator:
             max_new_tokens=settings.max_new_tokens,
         )
 
-    api_key = settings.api_key.get_secret_value() if settings.api_key else None
-
     return OpenAICompatibleGenerator(
         model_name=settings.model,
         base_url=settings.base_url,
-        api_key=api_key,
+        api_key=_secret(settings.api_key),
     )
+
+
+def _secret(value: SecretStr | None) -> str | None:
+    return value.get_secret_value() if value else None

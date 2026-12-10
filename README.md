@@ -124,6 +124,21 @@ Document chunks are converted into vector representations.
 
 The same embedding model is used to represent user queries so that semantic similarity can be measured between queries and document chunks.
 
+The `[embedding]` section of `settings.toml` chooses where the model runs:
+
+| Setting | Values |
+| --- | --- |
+| `backend` | `local` (in-process with Sentence Transformers) or `openai_compatible` (any server with the OpenAI Embeddings API at `base_url`, e.g. [Text Embeddings Inference](https://github.com/huggingface/text-embeddings-inference), vLLM, Ollama or OpenAI) |
+| `model` | Embedding model, default `sentence-transformers/all-MiniLM-L6-v2`; also the chunker's tokenizer |
+| `batch_size` | Texts per request to the server, default 32 (TEI's default limit) |
+
+The API key, if the server needs one, goes in `.env` as `EMBEDDING__API_KEY`. To run Text Embeddings Inference:
+
+```bash
+docker run -p 8080:80 ghcr.io/huggingface/text-embeddings-inference:cpu-1.10 --model-id sentence-transformers/all-MiniLM-L6-v2
+EMBEDDING__BACKEND=openai_compatible EMBEDDING__BASE_URL=http://localhost:8080/v1 uv run python app.py
+```
+
 ### Vector Store
 
 ChromaDB stores document embeddings together with the metadata required to retrieve and trace source evidence.
@@ -206,7 +221,7 @@ Each component should be independently understandable and testable before being 
 | ------------------- | ------------------------------------- |
 | Document Processing | Docling, in-process or docling-serve, standard or VLM pipeline, chosen by config |
 | Chunking            | Docling HybridChunker, mapped to provenance-aware chunks |
-| Embeddings          | Sentence Transformers                 |
+| Embeddings          | Sentence Transformers (local) or any OpenAI-compatible API such as TEI, chosen by config |
 | Vector Database     | ChromaDB                              |
 | Retrieval           | Custom retrieval component            |
 | Reranking           | Sentence Transformers CrossEncoder    |

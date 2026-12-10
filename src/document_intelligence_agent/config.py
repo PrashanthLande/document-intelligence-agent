@@ -42,7 +42,12 @@ class ChunkingSettings(SettingsSection):
 
 
 class EmbeddingSettings(SettingsSection):
+    backend: Literal["local", "openai_compatible"] = "local"
     model: str = "sentence-transformers/all-MiniLM-L6-v2"
+    # openai_compatible only. None means api.openai.com.
+    base_url: str | None = None
+    api_key: SecretStr | None = None
+    batch_size: int = 32
 
 
 class GeneratorSettings(SettingsSection):

@@ -3,7 +3,7 @@ from pathlib import Path
 
 from document_intelligence_agent.chunking.chunker import Chunk, DocumentChunker
 from document_intelligence_agent.config import ChunkingSettings, EmbeddingSettings
-from document_intelligence_agent.embeddings.embedder import DocumentEmbedder
+from document_intelligence_agent.factory import build_embedder
 from document_intelligence_agent.vector_store.chroma_store import (
     ChromaVectorStore,
 )
@@ -17,7 +17,7 @@ def test_vector_store(document):
         document_id=FIXTURE.name,
     )
 
-    embedder = DocumentEmbedder(EmbeddingSettings())
+    embedder = build_embedder(EmbeddingSettings())
     embeddings = embedder.embed_chunks(chunks)
 
     store = ChromaVectorStore(
@@ -42,7 +42,7 @@ def test_vector_store_preserves_provenance(document):
         document_id=FIXTURE.name,
     )
 
-    embedder = DocumentEmbedder(EmbeddingSettings())
+    embedder = build_embedder(EmbeddingSettings())
     embeddings = embedder.embed_chunks(chunks)
 
     store = ChromaVectorStore(

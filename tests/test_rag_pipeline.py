@@ -2,7 +2,7 @@ from pathlib import Path
 
 from document_intelligence_agent.chunking.chunker import DocumentChunker
 from document_intelligence_agent.config import ChunkingSettings, EmbeddingSettings
-from document_intelligence_agent.embeddings.embedder import DocumentEmbedder
+from document_intelligence_agent.factory import build_embedder
 from document_intelligence_agent.rag.generator import RAGGenerator
 from document_intelligence_agent.rag.pipeline import RAGPipeline
 from document_intelligence_agent.reranking.reranker import (
@@ -22,7 +22,7 @@ def test_rag_pipeline(document, fake_llm):
         document_id=FIXTURE.name,
     )
 
-    embedder = DocumentEmbedder(EmbeddingSettings())
+    embedder = build_embedder(EmbeddingSettings())
 
     embeddings = embedder.embed_chunks(chunks)
 
