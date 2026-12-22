@@ -1,13 +1,7 @@
-from pathlib import Path
-
 from qdrant_client import QdrantClient
 
-from document_intelligence_agent.chunking.chunker import Chunk, DocumentChunker
-from document_intelligence_agent.config import ChunkingSettings, EmbeddingSettings
-from document_intelligence_agent.factory import build_embedder
+from document_intelligence_agent.chunking.chunker import Chunk
 from document_intelligence_agent.vector_store.qdrant_store import QdrantVectorStore
-
-FIXTURE = Path("tests/fixtures/docling_technical_report.pdf")
 
 
 def make_store() -> QdrantVectorStore:
@@ -17,24 +11,6 @@ def make_store() -> QdrantVectorStore:
 def stored_payloads(store: QdrantVectorStore) -> list[dict]:
     points, _ = store.client.scroll(store.collection_name, limit=1000)
     return [point.payload or {} for point in points]
-
-
-def test_vector_store_keeps_chunks_with_provenance(document):
-    chunks = DocumentChunker(ChunkingSettings(), EmbeddingSettings().model).chunk(
-        document,
-        document_id=FIXTURE.name,
-    )
-    store = make_store()
-
-    store.add(chunks, build_embedder(EmbeddingSettings()).embed_chunks(chunks))
-
-    payloads = stored_payloads(store)
-
-    assert len(payloads) == len(chunks)
-
-    for payload in payloads:
-        assert payload["provenance"]
-        assert {"page", "bbox", "coord_origin", "charspan"} <= payload["provenance"][0].keys()
 
 
 def make_chunk(document_id: str, text: str) -> Chunk:
@@ -67,6 +43,31 @@ def result_document_ids(hits) -> set[str]:
     return {chunk.document_id for chunk, _ in hits}
 
 
+def test_search_returns_the_chunk_unchanged():
+    chunk = Chunk(
+        text="Docling reads PDFs.",
+        document_id="a.pdf",
+        page_numbers=[1, 2],
+        section="Intro",
+        item_types=["text"],
+        provenance=[{
+            "page": 1,
+            "bbox": {"left": 10.5, "top": 40.0, "right": 100.0, "bottom": 20.0},
+            "coord_origin": "BOTTOMLEFT",
+            "charspan": [0, 19],
+            "text_offset": 0,
+        }],
+        headings=["Report", "Intro"],
+        embedding_text="Intro\nDocling reads PDFs.",
+    )
+    store = make_store()
+    store.add([chunk], [[1.0, 0.0]])
+
+    [(found, _)] = store.search("Docling", [1.0, 0.0], top_k=1)
+
+    assert found == chunk
+
+
 def test_search_without_filter_searches_all_documents():
     hits = make_two_document_store().search("chunk", [1.0, 0.0], top_k=3)
 
@@ -86,6 +87,10 @@ def test_delete_document_removes_only_its_chunks():
     store.delete_document("a.pdf")
 
     assert {payload["document_id"] for payload in stored_payloads(store)} == {"b.pdf"}
+
+
+def test_delete_document_before_anything_is_stored_does_nothing():
+    make_store().delete_document("a.pdf")
 
 
 def test_search_finds_exact_keyword_that_embedding_ranks_last():

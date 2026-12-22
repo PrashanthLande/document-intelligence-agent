@@ -50,6 +50,9 @@ class QdrantVectorStore:
         )
 
     def delete_document(self, document_id: str) -> None:
+        if not self.client.collection_exists(self.collection_name):
+            return
+
         self.client.delete(
             self.collection_name,
             points_selector=models.FilterSelector(filter=_documents_filter([document_id])),
