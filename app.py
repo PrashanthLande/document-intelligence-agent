@@ -24,11 +24,11 @@ from document_intelligence_agent.factory import (
     build_embedder,
     build_generator,
     build_qdrant_client,
+    build_reranker,
 )
 from document_intelligence_agent.ingestion.loader import DocumentLoader
 from document_intelligence_agent.rag.generator import RAGGenerator
 from document_intelligence_agent.rag.pipeline import RAGPipeline
-from document_intelligence_agent.reranking.reranker import DocumentReranker
 from document_intelligence_agent.retrieval.retriever import RetrievedChunk, Retriever
 from document_intelligence_agent.vector_store.qdrant_store import QdrantVectorStore
 
@@ -42,7 +42,7 @@ loader = DocumentLoader(settings.parser)
 chunker = DocumentChunker(settings.chunking, settings.embedding.model)
 embedder = build_embedder(settings.embedding)
 qdrant = build_qdrant_client(settings.vector_store)
-reranker = DocumentReranker()
+reranker = build_reranker(settings.reranking)
 generator = RAGGenerator(llm=build_generator(settings.generator))
 
 
@@ -267,16 +267,20 @@ def answer_question(
 
     store = QdrantVectorStore(qdrant, collection_name)
     pipeline = RAGPipeline(
+        loader=loader,
+        chunker=chunker,
+        embedder=embedder,
+        vector_store=store,
         retriever=Retriever(embedder, store, settings.retrieval.top_k),
         reranker=reranker,
         generator=generator,
     )
 
-    result = pipeline.answer(question, document_ids=document_ids)
+    answer = pipeline.answer(question, document_ids=document_ids)
 
     return (
-        history + [{"role": "assistant", "content": result["answer"]}],
-        format_evidence(question, result["evidence"]),
+        history + [{"role": "assistant", "content": answer.text}],
+        format_evidence(question, answer.evidence),
     )
 
 

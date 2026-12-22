@@ -160,6 +160,22 @@ Only the documents the user has selected are searched. `[retrieval] top_k` (defa
 
 Retrieved candidates are reranked using a cross-encoder so that the most relevant evidence can be selected for answer generation.
 
+The `[reranking]` section of `settings.toml` chooses where the model runs:
+
+| Setting | Values |
+| --- | --- |
+| `backend` | `local` (in-process with Sentence Transformers) or `tei` (a [Text Embeddings Inference](https://github.com/huggingface/text-embeddings-inference) server at `base_url`) |
+| `model` | Cross-encoder for the `local` backend, default `cross-encoder/ms-marco-MiniLM-L-6-v2`; a TEI server is started with its model |
+| `top_k` | Chunks passed to the language model as evidence, default 3 |
+| `batch_size` | Texts per request to the server, default 32 (TEI's default limit) |
+
+The API key, if the server needs one, goes in `.env` as `RERANKING__API_KEY`. To run Text Embeddings Inference:
+
+```bash
+docker run -p 8081:80 ghcr.io/huggingface/text-embeddings-inference:cpu-1.10 --model-id cross-encoder/ms-marco-MiniLM-L-6-v2
+RERANKING__BACKEND=tei RERANKING__BASE_URL=http://localhost:8081 uv run python app.py
+```
+
 ### RAG
 
 The highest-ranked evidence is provided to the language model as context.
@@ -169,7 +185,29 @@ The generation step is instructed to:
 * Use only the supplied document evidence
 * Avoid unsupported information
 * State when the available evidence is insufficient
-* Return source information associated with the evidence
+* Cite the evidence behind each statement as `[1]`, `[2]`, ...
+
+Each citation number points to an evidence chunk with its document, page, section and bounding box. Numbers that match no evidence are removed from the answer.
+
+### Pipeline
+
+`rag/pipeline.py` connects the components. `build_pipeline` creates all of them from the settings:
+
+```python
+from pathlib import Path
+
+from document_intelligence_agent.config import Settings
+from document_intelligence_agent.rag.pipeline import build_pipeline
+
+pipeline = build_pipeline(Settings())
+pipeline.index(Path("report.pdf"))
+answer = pipeline.answer("What OCR engine does Docling use?")
+
+print(answer.text)
+for number in answer.citations:
+    chunk = answer.evidence[number - 1].chunk
+    print(number, chunk.document_id, chunk.page_numbers, chunk.section)
+```
 
 ### Provenance
 
@@ -233,7 +271,7 @@ Each component should be independently understandable and testable before being 
 | Embeddings          | Sentence Transformers (local) or any OpenAI-compatible API such as TEI, chosen by config |
 | Vector Database     | Qdrant, in-process or server, hybrid search (embeddings + BM25, fused by RRF) |
 | Retrieval           | Custom retrieval component            |
-| Reranking           | Sentence Transformers CrossEncoder    |
+| Reranking           | Sentence Transformers CrossEncoder (local) or a TEI server, chosen by config |
 | RAG                 | Transformers (local) or any OpenAI-compatible API, chosen by config |
 | Language            | Python                                |
 | UI / API            | Planned                               |
@@ -294,6 +332,8 @@ Tests cover the document intelligence pipeline at multiple levels, including:
 * Reranking
 * RAG generation
 * End-to-end RAG execution
+
+Each component has its own test file and can be tested alone, e.g. `uv run pytest tests/test_reranker.py`. `tests/test_full_pipeline.py` runs every real component, including the language model, on a real document.
 
 Test documents are not included in the repository.
 

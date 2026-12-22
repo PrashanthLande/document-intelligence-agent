@@ -1,73 +1,89 @@
 from pathlib import Path
 
-from document_intelligence_agent.chunking.chunker import DocumentChunker
-from document_intelligence_agent.config import (
-    ChunkingSettings,
-    EmbeddingSettings,
-    VectorStoreSettings,
-)
-from document_intelligence_agent.factory import build_embedder, build_qdrant_client
+import pytest
+from qdrant_client import QdrantClient
+
+from document_intelligence_agent.chunking.chunker import Chunk
 from document_intelligence_agent.rag.generator import RAGGenerator
 from document_intelligence_agent.rag.pipeline import RAGPipeline
-from document_intelligence_agent.reranking.reranker import (
-    DocumentReranker,
-)
 from document_intelligence_agent.retrieval.retriever import Retriever
 from document_intelligence_agent.vector_store.qdrant_store import QdrantVectorStore
 
-FIXTURE = Path("tests/fixtures/docling_technical_report.pdf")
+
+class FakeLoader:
+    """The "document" is the list of texts registered for the file name."""
+
+    def __init__(self) -> None:
+        self.files: dict[str, list[str]] = {}
+
+    def load(self, path: Path) -> list[str]:
+        return self.files[path.name]
 
 
-def test_rag_pipeline(document, fake_llm):
-    chunks = DocumentChunker(ChunkingSettings(), EmbeddingSettings().model).chunk(
-        document,
-        document_id=FIXTURE.name,
+class FakeChunker:
+    def chunk(self, document: list[str], document_id: str) -> list[Chunk]:
+        return [Chunk(text, document_id, [1], None, ["text"], [], [], text) for text in document]
+
+
+class FakeEmbedder:
+    def embed_chunks(self, chunks: list[Chunk]) -> list[list[float]]:
+        return [[1.0, 0.0] for _ in chunks]
+
+    def embed_query(self, query: str) -> list[float]:
+        return [1.0, 0.0]
+
+
+class FakeReranker:
+    def rerank(self, query, results):
+        return sorted(results, key=lambda result: result.chunk.text)
+
+
+class FakeLLM:
+    def generate(self, prompt: str) -> str:
+        return "Answer [1]."
+
+
+@pytest.fixture
+def pipeline() -> RAGPipeline:
+    embedder = FakeEmbedder()
+    store = QdrantVectorStore(QdrantClient(location=":memory:"), "test")
+    return RAGPipeline(
+        FakeLoader(),
+        FakeChunker(),
+        embedder,
+        store,
+        Retriever(embedder, store, top_k=10),
+        FakeReranker(),
+        RAGGenerator(FakeLLM()),
     )
 
-    embedder = build_embedder(EmbeddingSettings())
 
-    embeddings = embedder.embed_chunks(chunks)
+def evidence_texts(pipeline: RAGPipeline, document_ids: list[str] | None = None) -> list[str]:
+    return [result.chunk.text for result in pipeline.answer("question", document_ids).evidence]
 
-    store = QdrantVectorStore(build_qdrant_client(VectorStoreSettings()), "test_rag_pipeline")
 
-    store.add(
-        chunks=chunks,
-        embeddings=embeddings,
-    )
+def test_answer_uses_reranked_evidence_from_the_selected_documents(pipeline):
+    pipeline.loader.files = {"a.pdf": ["a2", "a1"], "b.pdf": ["b1"]}
 
-    retriever = Retriever(embedder, store, top_k=5)
+    assert pipeline.index(Path("a.pdf")) == 2
+    assert pipeline.index(Path("b.pdf"), document_id="renamed.pdf") == 1
 
-    reranker = DocumentReranker()
+    assert pipeline.answer("question").text == "Answer [1]."
+    assert evidence_texts(pipeline) == ["a1", "a2", "b1"]
+    assert evidence_texts(pipeline, ["renamed.pdf"]) == ["b1"]
 
-    generator = RAGGenerator(llm=fake_llm)
 
-    pipeline = RAGPipeline(
-        retriever=retriever,
-        reranker=reranker,
-        generator=generator,
-    )
+def test_indexing_a_document_again_replaces_it(pipeline):
+    pipeline.loader.files = {"a.pdf": ["old 1", "old 2"]}
+    pipeline.index(Path("a.pdf"))
+    pipeline.loader.files = {"a.pdf": ["new"]}
+    pipeline.index(Path("a.pdf"))
 
-    result = pipeline.answer(
-        query="What is Docling?",
-        rerank_k=3,
-    )
+    assert evidence_texts(pipeline) == ["new"]
 
-    assert result["answer"]
-    assert isinstance(result["answer"], str)
 
-    assert result["sources"]
-    assert len(result["sources"]) == 3
+def test_document_without_text_is_rejected(pipeline):
+    pipeline.loader.files = {"blank.pdf": []}
 
-    assert result["evidence"]
-    assert len(result["evidence"]) == 3
-
-    for evidence in result["evidence"]:
-        assert evidence.chunk.text
-        assert evidence.chunk.provenance
-
-    for source in result["sources"]:
-        assert source["document_id"]
-        assert source["page_numbers"]
-        assert source["section"] is not None
-        assert "provenance" in source
-        assert source["provenance"]
+    with pytest.raises(ValueError, match="blank.pdf"):
+        pipeline.index(Path("blank.pdf"))
