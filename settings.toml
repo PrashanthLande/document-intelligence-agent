@@ -26,6 +26,13 @@ location = ":memory:"  # ":memory:" (in-process, lost on restart) | a Qdrant ser
 [retrieval]
 top_k = 20  # candidates passed to the reranker
 
+[reranking]
+backend = "local"  # local | tei
+model = "cross-encoder/ms-marco-MiniLM-L-6-v2"  # local only; a TEI server is started with its model
+top_k = 3  # chunks passed to the LLM as evidence
+# base_url = "http://localhost:8081"  # tei only
+# batch_size = 32  # tei only; texts per request, must not exceed the server's limit
+
 [generator]
 backend = "transformers"  # transformers | openai_compatible
 model = "Qwen/Qwen3-1.7B"

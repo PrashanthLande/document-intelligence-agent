@@ -62,6 +62,18 @@ class RetrievalSettings(SettingsSection):
     top_k: int = 20
 
 
+class RerankingSettings(SettingsSection):
+    backend: Literal["local", "tei"] = "local"
+    # local only; a TEI server is started with its model.
+    model: str = "cross-encoder/ms-marco-MiniLM-L-6-v2"
+    # Chunks passed to the LLM as evidence.
+    top_k: int = 3
+    # tei only.
+    base_url: str = "http://localhost:8081"
+    api_key: SecretStr | None = None
+    batch_size: int = 32
+
+
 class GeneratorSettings(SettingsSection):
     backend: Literal["transformers", "openai_compatible"] = "transformers"
     model: str = "Qwen/Qwen3-1.7B"
@@ -85,6 +97,7 @@ class Settings(BaseSettings):
     embedding: EmbeddingSettings = EmbeddingSettings()
     vector_store: VectorStoreSettings = VectorStoreSettings()
     retrieval: RetrievalSettings = RetrievalSettings()
+    reranking: RerankingSettings = RerankingSettings()
     generator: GeneratorSettings = GeneratorSettings()
 
     @classmethod
