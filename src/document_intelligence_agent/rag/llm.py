@@ -44,6 +44,8 @@ class TransformersGenerator:
         outputs = self.model.generate(
             **inputs,
             max_new_tokens=self.max_new_tokens,
+            # The same question always gets the same answer.
+            do_sample=False,
         )
 
         # The output repeats the prompt; keep only the new tokens.

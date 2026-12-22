@@ -3,40 +3,53 @@ from document_intelligence_agent.rag.generator import RAGGenerator
 from document_intelligence_agent.retrieval.retriever import RetrievedChunk
 
 
-def test_rag_generator(fake_llm):
-    generator = RAGGenerator(llm=fake_llm)
+class FakeLLM:
+    def __init__(self, reply: str) -> None:
+        self.reply = reply
+        self.prompt = ""
 
-    text = "Docling is a document processing framework."
-    chunk = Chunk(
-        text=text,
-        document_id="example.pdf",
-        page_numbers=[1],
-        section="Introduction",
-        item_types=["text"],
-        provenance=[{"page": 1, "bbox": {"left": 10, "top": 20, "right": 100, "bottom": 40}, "coord_origin": "BOTTOMLEFT", "charspan": [0, 10]}],
-        headings=["Introduction"],
-        embedding_text=text,
-    )
-    evidence = [RetrievedChunk(chunk, 1.0)]
-    result = generator.generate(
-        query="What is Docling?",
-        evidence=evidence,
-    )
+    def generate(self, prompt: str) -> str:
+        self.prompt = prompt
+        return self.reply
 
-    assert result["answer"] == "Docling converts documents."
 
-    # The prompt sent to the LLM carries the question and the evidence.
-    assert len(fake_llm.prompts) == 1
-    assert "What is Docling?" in fake_llm.prompts[0]
-    assert "Docling is a document processing framework." in fake_llm.prompts[0]
-    assert "Page: 1\n" in fake_llm.prompts[0]
+def make_evidence(*texts: str) -> list[RetrievedChunk]:
+    return [
+        RetrievedChunk(Chunk(text, "a.pdf", [3, 4], "Intro", ["text"], [], ["Intro"], text), 1.0)
+        for text in texts
+    ]
 
-    assert result["sources"]
-    assert len(result["sources"]) == 1
 
-    source = result["sources"][0]
+def test_prompt_contains_question_and_numbered_evidence():
+    llm = FakeLLM("")
 
-    assert source["document_id"] == "example.pdf"
-    assert source["page_numbers"] == [1]
-    assert source["section"] == "Introduction"
-    assert source["provenance"] == chunk.provenance
+    RAGGenerator(llm).generate("What is Docling?", make_evidence("Docling is a toolkit.", "It reads PDFs."))
+
+    assert "What is Docling?" in llm.prompt
+    assert "[1]\nDocument: a.pdf\nPage: 3, 4\nSection: Intro\n\nText:\nDocling is a toolkit." in llm.prompt
+    assert "[2]\nDocument: a.pdf" in llm.prompt
+
+
+def test_references_inside_the_document_cannot_be_mistaken_for_citations():
+    llm = FakeLLM("")
+
+    RAGGenerator(llm).generate("question", make_evidence("TableFormer [13, 9] reads tables."))
+
+    assert "TableFormer (13, 9) reads tables." in llm.prompt
+
+
+def test_answer_lists_the_evidence_it_cites():
+    evidence = make_evidence("one", "two", "three")
+
+    answer = RAGGenerator(FakeLLM("B [3]. A [1]. B again [3].")).generate("question", evidence)
+
+    assert answer.text == "B [3]. A [1]. B again [3]."
+    assert answer.citations == [3, 1]
+    assert answer.evidence == evidence
+
+
+def test_citations_are_normalized_and_unknown_ones_removed():
+    answer = RAGGenerator(FakeLLM("A [1, 2]. B [7]. C [2, 9].")).generate("question", make_evidence("one", "two"))
+
+    assert answer.text == "A [1][2]. B. C [2]."
+    assert answer.citations == [1, 2]

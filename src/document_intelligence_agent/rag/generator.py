@@ -1,79 +1,86 @@
-from typing import Any
+import re
+from dataclasses import dataclass
 
 from document_intelligence_agent.rag.llm import Generator
 from document_intelligence_agent.retrieval.retriever import RetrievedChunk
 
+# "[1]" or "[1, 2]"
+CITATION = re.compile(r" ?\[(\d+(?:\s*,\s*\d+)*)\]")
+
+
+@dataclass
+class Answer:
+    # Cites evidence as [n], where n is a 1-based position in `evidence`.
+    text: str
+    evidence: list[RetrievedChunk]
+    # The cited positions, in order of first appearance.
+    citations: list[int]
+
 
 class RAGGenerator:
-    """Generate grounded answers from retrieved document evidence.
-
-    Builds the prompt and the source list; the LLM backend is injected.
-    """
+    """Answers a question from evidence, citing the evidence it used."""
 
     def __init__(self, llm: Generator) -> None:
         self.llm = llm
 
-    def generate(
-            self,
-            query: str,
-            evidence: list[RetrievedChunk],
-    ) -> dict[str, Any]:
-        """Generate a grounded answer and return its source evidence."""
+    def generate(self, query: str, evidence: list[RetrievedChunk]) -> Answer:
+        reply = self.llm.generate(_build_prompt(query, evidence))
+        text, citations = _parse_citations(reply, len(evidence))
+        return Answer(text, evidence, citations)
 
-        context_parts = []
 
-        for index, result in enumerate(evidence, start=1):
-            chunk = result.chunk
+def _build_prompt(query: str, evidence: list[RetrievedChunk]) -> str:
+    context = "\n\n".join(
+        _format_evidence(number, result) for number, result in enumerate(evidence, start=1)
+    )
 
-            context_parts.append(
-                f"""
-Evidence {index}
-Document: {chunk.document_id}
-Page: {", ".join(str(page) for page in chunk.page_numbers) or "unknown"}
-Section: {chunk.section or "unknown"}
+    # The question goes last: with it first, small models such as Qwen3-1.7B
+    # wrongly reply that the evidence is insufficient.
+    return f"""
+Document evidence:
+{context}
 
-Text:
-{chunk.text}
-""".strip()
-            )
-
-        context = "\n\n".join(context_parts)
-
-        prompt = f"""
-Answer the user's question using only the provided document evidence.
-
-If the evidence does not contain enough information to answer the
-question, say that the available document evidence is insufficient.
+Answer the user's question using only the document evidence above.
 
 Do not invent facts or information that is not supported by the evidence.
 
-Do not mention evidence numbers in the answer.
+End every sentence that uses the evidence with the number of that evidence
+in square brackets, for example: The sky is blue [1].
+
+If none of the evidence answers the question, say that the available
+document evidence is insufficient.
 
 User question:
 {query}
-
-Document evidence:
-{context}
 """.strip()
 
-        answer = self.llm.generate(prompt)
 
-        sources = []
+def _format_evidence(number: int, result: RetrievedChunk) -> str:
+    chunk = result.chunk
+    pages = ", ".join(str(page) for page in chunk.page_numbers) or "unknown"
+    # A document's own references, e.g. "[13]", would look like our citations.
+    text = CITATION.sub(r" (\1)", chunk.text)
 
-        for result in evidence:
-            chunk = result.chunk
+    return f"""
+[{number}]
+Document: {chunk.document_id}
+Page: {pages}
+Section: {chunk.section or "unknown"}
 
-            sources.append(
-                {
-                    "document_id": chunk.document_id,
-                    "page_numbers": chunk.page_numbers,
-                    "section": chunk.section,
-                    "item_types": chunk.item_types,
-                    "provenance": chunk.provenance,
-                }
-            )
+Text:
+{text}
+""".strip()
 
-        return {
-            "answer": answer,
-            "sources": sources,
-        }
+
+def _parse_citations(reply: str, evidence_count: int) -> tuple[str, list[int]]:
+    """Write "[1, 2]" as "[1][2]" and drop numbers that match no evidence."""
+    citations: list[int] = []
+
+    def keep_valid(match: re.Match[str]) -> str:
+        numbers = [int(number) for number in match[1].split(",")]
+        valid = [number for number in numbers if 1 <= number <= evidence_count]
+        citations.extend(valid)
+        return " " + "".join(f"[{number}]" for number in valid) if valid else ""
+
+    text = CITATION.sub(keep_valid, reply).strip()
+    return text, list(dict.fromkeys(citations))
