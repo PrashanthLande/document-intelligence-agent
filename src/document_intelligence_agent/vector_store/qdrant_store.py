@@ -1,11 +1,16 @@
+import os
 import uuid
 from dataclasses import asdict
+from pathlib import Path
 
 from qdrant_client import QdrantClient, models
 
 from document_intelligence_agent.chunking.chunker import Chunk
 
 BM25_MODEL = "Qdrant/bm25"
+# fastembed, which runs the BM25 model, caches it in /tmp by default, where a
+# reboot deletes it and the next start needs the internet.
+BM25_CACHE_DIR = os.environ.get("FASTEMBED_CACHE_PATH", str(Path.home() / ".cache" / "fastembed"))
 
 
 class QdrantVectorStore:
@@ -41,7 +46,7 @@ class QdrantVectorStore:
                     id=str(uuid.uuid5(uuid.NAMESPACE_URL, f"{chunk.document_id}:{index}")),
                     vector={
                         "dense": embedding,
-                        "bm25": models.Document(text=chunk.embedding_text, model=BM25_MODEL),
+                        "bm25": _bm25(chunk.embedding_text),
                     },
                     payload=asdict(chunk),
                 )
@@ -76,7 +81,7 @@ class QdrantVectorStore:
                     limit=top_k,
                 ),
                 models.Prefetch(
-                    query=models.Document(text=query, model=BM25_MODEL),
+                    query=_bm25(query),
                     using="bm25",
                     limit=top_k,
                 ),
@@ -87,6 +92,10 @@ class QdrantVectorStore:
             with_payload=True,
         ).points
         return [(Chunk(**(point.payload or {})), point.score) for point in points]
+
+
+def _bm25(text: str) -> models.Document:
+    return models.Document(text=text, model=BM25_MODEL, options={"cache_dir": BM25_CACHE_DIR})
 
 
 def _documents_filter(document_ids: list[str]) -> models.Filter:
