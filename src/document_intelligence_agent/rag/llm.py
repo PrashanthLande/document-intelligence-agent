@@ -22,13 +22,15 @@ class TransformersGenerator:
         import torch
         from transformers import AutoModelForCausalLM, AutoTokenizer
 
-        device = "cuda" if torch.cuda.is_available() else "cpu"
+        on_gpu = torch.cuda.is_available()
 
         self.tokenizer = AutoTokenizer.from_pretrained(model_name)
         self.model = AutoModelForCausalLM.from_pretrained(
             model_name,
-            dtype="auto",
-        ).to(device)
+            # Most CPUs have no fast bfloat16 math: float32 answers several
+            # times faster there, at twice the memory.
+            dtype="auto" if on_gpu else torch.float32,
+        ).to("cuda" if on_gpu else "cpu")
         self.max_new_tokens = max_new_tokens
 
     def generate(self, prompt: str) -> str:
