@@ -1,0 +1,36 @@
+# Every component as a separate service, as started by compose.yaml.
+# SETTINGS_FILE=settings.production.toml selects this file.
+
+[app]
+log_level = "INFO"
+
+[parser]
+backend = "docling_serve"
+pipeline = "standard"
+url = "http://localhost:5001"
+
+[chunking]
+max_tokens = 248
+
+[embedding]
+backend = "openai_compatible"
+model = "sentence-transformers/all-MiniLM-L6-v2"  # must match the model compose.yaml starts
+base_url = "http://localhost:8080/v1"
+
+[vector_store]
+location = "http://localhost:6333"
+collection = "documents"
+
+[retrieval]
+top_k = 20
+
+[reranking]
+backend = "tei"
+top_k = 3
+base_url = "http://localhost:8081"
+
+[generator]
+backend = "openai_compatible"
+model = "qwen3:1.7b"
+base_url = "http://localhost:11434/v1"
+reasoning_effort = "none"

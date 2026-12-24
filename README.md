@@ -24,6 +24,35 @@ The system should return not only an answer, but also relevant source informatio
 - Table
 - Source location / provenance
 
+## Getting Started
+
+### Prerequisites
+
+| Requirement | Needed for |
+| --- | --- |
+| [uv](https://docs.astral.sh/uv/) | Installing dependencies and running commands; it also installs Python 3.12 if missing |
+| 16 GB RAM | The local language model (Qwen3-1.7B) uses about 8 GB on CPU, briefly 13 GB while loading |
+| Internet access on first run | Downloading about 5 GB of models into `~/.cache` |
+| [Docker Engine](https://docs.docker.com/engine/install/) with Docker Compose v2 | Only for running every component as a service (`compose.yaml`); the images take about 17 GB |
+| CPU with x86-64-v3 instructions (AVX2 and FMA) | Only for the docling-serve image |
+| GPU | Only for the `vlm` parser pipeline |
+
+Python packages are declared in `pyproject.toml` and locked in `uv.lock`; `uv sync` installs them.
+
+### Installation
+
+```bash
+uv sync
+```
+
+### Quick Start
+
+```bash
+uv run document-intelligence-agent report.pdf
+```
+
+The first run downloads the models. See [Command Line](#command-line) for more, and [Running Every Component as a Service](#running-every-component-as-a-service) for the Docker setup.
+
 ## Architecture
 
 The current document intelligence pipeline follows a deterministic retrieval-augmented generation flow:
@@ -143,7 +172,7 @@ EMBEDDING__BACKEND=openai_compatible EMBEDDING__BASE_URL=http://localhost:8080/v
 
 Qdrant stores each chunk with its provenance and two vectors: the embedding, for matching by meaning, and a BM25 keyword vector, for exact words such as names, numbers and codes. A search runs both and merges the two rankings with Reciprocal Rank Fusion.
 
-The `[vector_store]` section of `settings.toml` sets `location`: `:memory:` (in-process, lost on restart) or the URL of a Qdrant server. The API key for Qdrant Cloud goes in `.env` as `VECTOR_STORE__API_KEY`. To run a Qdrant server:
+The `[vector_store]` section of `settings.toml` sets `location`: `:memory:` (in-process, lost on restart) or the URL of a Qdrant server, and `collection`, the name of the collection the pipeline uses (default `documents`). The API key for Qdrant Cloud goes in `.env` as `VECTOR_STORE__API_KEY`. To run a Qdrant server:
 
 ```bash
 docker run -p 6333:6333 qdrant/qdrant
@@ -244,6 +273,22 @@ The intended provenance information includes:
 * Character span
 
 This provides the foundation for a future evidence viewer that can identify the relevant region of the original document.
+
+### Running Every Component as a Service
+
+`compose.yaml` starts each component as its own service: docling-serve, Text Embeddings Inference for embeddings and for reranking, a Qdrant server, and Ollama for the language model. `settings.production.toml` points the pipeline at them; the code is the same as in the in-process setup.
+
+```bash
+docker compose up -d
+docker compose exec llm ollama pull qwen3:1.7b
+SETTINGS_FILE=settings.production.toml uv run document-intelligence-agent report.pdf
+```
+
+The docling-serve image needs a CPU with x86-64-v3 instructions (AVX2 and FMA); some virtual machines hide them.
+
+### Document Formats
+
+Tested with PDF, scanned PDF, PNG, PPTX and DOCX. Answers from PDFs, scans, images and slides cite the page or slide and the location on it; DOCX files have no fixed pages, so their citations give the section only.
 
 ## Design Principles
 

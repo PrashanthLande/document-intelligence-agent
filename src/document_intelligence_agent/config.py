@@ -7,6 +7,7 @@ import os
 from pathlib import Path
 from typing import Literal
 
+from openai.types.shared import ReasoningEffort
 from pydantic import BaseModel, ConfigDict, SecretStr
 from pydantic_settings import (
     BaseSettings,
@@ -57,6 +58,7 @@ class EmbeddingSettings(SettingsSection):
 class VectorStoreSettings(SettingsSection):
     # ":memory:" (in-process) or a Qdrant server URL.
     location: str = ":memory:"
+    collection: str = "documents"
     # Qdrant Cloud only.
     api_key: SecretStr | None = None
 
@@ -84,6 +86,9 @@ class GeneratorSettings(SettingsSection):
     # openai_compatible only. None means api.openai.com.
     base_url: str | None = None
     api_key: SecretStr | None = None
+    # openai_compatible only. None means the server's default; "none" turns
+    # off thinking, as the transformers backend always does.
+    reasoning_effort: ReasoningEffort = None
     # transformers only.
     max_new_tokens: int = 512
 

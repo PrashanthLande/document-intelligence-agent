@@ -1,4 +1,3 @@
-import uuid
 from pathlib import Path
 
 from document_intelligence_agent.chunking.chunker import DocumentChunker
@@ -63,12 +62,11 @@ class RAGPipeline:
         return self.generator.generate(query, self.reranker.rerank(query, retrieved))
 
 
-def build_pipeline(settings: Settings, collection_name: str | None = None) -> RAGPipeline:
-    """Without a collection name, a new empty collection is used."""
+def build_pipeline(settings: Settings) -> RAGPipeline:
     embedder = build_embedder(settings.embedding)
     vector_store = QdrantVectorStore(
         build_qdrant_client(settings.vector_store),
-        collection_name or f"documents-{uuid.uuid4().hex}",
+        settings.vector_store.collection,
     )
 
     return RAGPipeline(

@@ -66,6 +66,7 @@ def build_generator(settings: GeneratorSettings) -> Generator:
         model_name=settings.model,
         base_url=settings.base_url,
         api_key=_secret(settings.api_key),
+        reasoning_effort=settings.reasoning_effort,
     )
 
 

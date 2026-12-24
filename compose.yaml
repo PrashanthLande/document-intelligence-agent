@@ -1,0 +1,36 @@
+# Every component as its own service. Use with settings.production.toml:
+#   docker compose up -d
+#   SETTINGS_FILE=settings.production.toml uv run document-intelligence-agent report.pdf
+
+services:
+  docling-serve:
+    image: quay.io/docling-project/docling-serve-cpu
+    ports: ["5001:5001"]
+
+  embeddings:
+    image: ghcr.io/huggingface/text-embeddings-inference:cpu-1.10
+    command: --model-id sentence-transformers/all-MiniLM-L6-v2
+    ports: ["8080:80"]
+    volumes: [embeddings-models:/data]
+
+  reranker:
+    image: ghcr.io/huggingface/text-embeddings-inference:cpu-1.10
+    command: --model-id cross-encoder/ms-marco-MiniLM-L-6-v2
+    ports: ["8081:80"]
+    volumes: [reranker-models:/data]
+
+  qdrant:
+    image: qdrant/qdrant
+    ports: ["6333:6333"]
+    volumes: [qdrant-data:/qdrant/storage]
+
+  llm:
+    image: ollama/ollama
+    ports: ["11434:11434"]
+    volumes: [llm-models:/root/.ollama]
+
+volumes:
+  embeddings-models:
+  reranker-models:
+  qdrant-data:
+  llm-models:

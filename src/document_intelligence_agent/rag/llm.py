@@ -1,7 +1,8 @@
 from typing import Protocol
 
-from openai import OpenAI
+from openai import OpenAI, omit
 from openai.types.chat import ChatCompletionUserMessageParam
+from openai.types.shared import ReasoningEffort
 
 
 class Generator(Protocol):
@@ -70,10 +71,12 @@ class OpenAICompatibleGenerator:
             model_name: str,
             base_url: str | None = None,
             api_key: str | None = None,
+            reasoning_effort: ReasoningEffort = None,
     ) -> None:
         # Local servers usually need no key, but the client requires one.
         self.client = OpenAI(base_url=base_url, api_key=api_key or "not-set")
         self.model_name = model_name
+        self.reasoning_effort = reasoning_effort
 
     def generate(self, prompt: str) -> str:
         message: ChatCompletionUserMessageParam = {
@@ -84,6 +87,7 @@ class OpenAICompatibleGenerator:
         response = self.client.chat.completions.create(
             model=self.model_name,
             messages=[message],
+            reasoning_effort=self.reasoning_effort or omit,
         )
 
         return response.choices[0].message.content or ""

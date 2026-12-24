@@ -23,6 +23,7 @@ model = "sentence-transformers/all-MiniLM-L6-v2"  # also the chunker's tokenizer
 
 [vector_store]
 location = ":memory:"  # ":memory:" (in-process, lost on restart) | a Qdrant server URL, e.g. http://localhost:6333
+collection = "documents"
 
 [retrieval]
 top_k = 20  # candidates passed to the reranker
@@ -38,4 +39,5 @@ top_k = 3  # chunks passed to the LLM as evidence
 backend = "transformers"  # transformers | openai_compatible
 model = "Qwen/Qwen3-1.7B"
 # base_url = "http://localhost:8000/v1"  # openai_compatible only; unset = api.openai.com
+# reasoning_effort = "none"  # openai_compatible only; "none" turns off thinking; unset = server default
 max_new_tokens = 512
