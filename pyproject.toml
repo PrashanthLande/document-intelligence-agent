@@ -23,6 +23,9 @@ dependencies = [
     "transformers>=5.23.0",
 ]
 
+[project.scripts]
+document-intelligence-agent = "document_intelligence_agent.cli:main"
+
 [project.optional-dependencies]
 vlm = [
     "docling[vlm]==2.157.0",

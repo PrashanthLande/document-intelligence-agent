@@ -184,7 +184,7 @@ The generation step is instructed to:
 
 * Use only the supplied document evidence
 * Avoid unsupported information
-* State when the available evidence is insufficient
+* Reply "The available document evidence is insufficient." when the evidence doesn't answer the question; such a reply has no citations
 * Cite the evidence behind each statement as `[1]`, `[2]`, ...
 
 Each citation number points to an evidence chunk with its document, page, section and bounding box. Numbers that match no evidence are removed from the answer.
@@ -208,6 +208,25 @@ for number in answer.citations:
     chunk = answer.evidence[number - 1].chunk
     print(number, chunk.document_id, chunk.page_numbers, chunk.section)
 ```
+
+### Command Line
+
+`document-intelligence-agent` indexes the given files, then answers questions about them until you enter an empty line. It uses the same pipeline and `settings.toml` as the rest of the project:
+
+```bash
+uv run document-intelligence-agent report.pdf slides.pptx
+```
+
+```text
+Question (empty line to quit): What OCR engine does Docling use?
+
+Docling uses EasyOCR as its default OCR engine [1].
+
+Sources:
+  [1] docling_technical_report.pdf, page 4, section OCR
+```
+
+With the default in-memory vector store, every run indexes the files again.
 
 ### Provenance
 
@@ -282,6 +301,7 @@ Each component should be independently understandable and testable before being 
 ```text
 src/
 └── document_intelligence_agent/
+    ├── cli.py
     ├── config.py
     ├── factory.py
     ├── ingestion/
