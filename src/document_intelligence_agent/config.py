@@ -4,6 +4,7 @@ Precedence: environment variables > .env > secret files > settings.toml > defaul
 """
 
 import os
+from pathlib import Path
 from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, SecretStr
@@ -39,6 +40,9 @@ class ChunkingSettings(SettingsSection):
     # Must fit the embedding model's input limit, leaving room for its
     # special tokens and the few tokens HybridChunker can overshoot by.
     max_tokens: int = 248
+    # Hugging Face model whose tokenizer measures chunks. None means the
+    # embedding model, which must then be on Hugging Face.
+    tokenizer: str | None = None
 
 
 class EmbeddingSettings(SettingsSection):
@@ -109,9 +113,15 @@ class Settings(BaseSettings):
         dotenv_settings: PydanticBaseSettingsSource,
         file_secret_settings: PydanticBaseSettingsSource,
     ) -> tuple[PydanticBaseSettingsSource, ...]:
+        settings_file = os.environ.get("SETTINGS_FILE")
+
+        # A missing file would otherwise silently mean all defaults.
+        if settings_file and not Path(settings_file).is_file():
+            raise FileNotFoundError(f"SETTINGS_FILE not found: {settings_file}")
+
         toml_settings = TomlConfigSettingsSource(
             settings_cls,
-            toml_file=os.environ.get("SETTINGS_FILE", DEFAULT_SETTINGS_FILE),
+            toml_file=settings_file or DEFAULT_SETTINGS_FILE,
         )
 
         return (

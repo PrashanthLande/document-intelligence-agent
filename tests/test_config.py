@@ -47,6 +47,13 @@ def test_misspelled_key_is_rejected(isolated_dir):
         Settings()
 
 
+def test_missing_settings_file_is_rejected(isolated_dir, monkeypatch):
+    monkeypatch.setenv("SETTINGS_FILE", "setings.production.toml")
+
+    with pytest.raises(FileNotFoundError, match="setings.production.toml"):
+        Settings()
+
+
 def test_settings_file_variable_selects_another_file(isolated_dir, monkeypatch):
     (isolated_dir / "production.toml").write_text(
         '[generator]\nbackend = "openai_compatible"\n'

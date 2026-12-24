@@ -39,7 +39,11 @@ class FakeReranker:
 
 
 class FakeLLM:
+    def __init__(self) -> None:
+        self.called = False
+
     def generate(self, prompt: str) -> str:
+        self.called = True
         return "Answer [1]."
 
 
@@ -80,6 +84,14 @@ def test_indexing_a_document_again_replaces_it(pipeline):
     pipeline.index(Path("a.pdf"))
 
     assert evidence_texts(pipeline) == ["new"]
+
+
+def test_question_without_evidence_is_not_sent_to_the_llm(pipeline):
+    answer = pipeline.answer("question")
+
+    assert answer.text == "The available document evidence is insufficient."
+    assert answer.evidence == []
+    assert not pipeline.generator.llm.called
 
 
 def test_document_without_text_is_rejected(pipeline):

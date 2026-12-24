@@ -93,6 +93,10 @@ def test_delete_document_before_anything_is_stored_does_nothing():
     make_store().delete_document("a.pdf")
 
 
+def test_search_before_anything_is_stored_finds_nothing():
+    assert make_store().search("question", [1.0, 0.0], top_k=3) == []
+
+
 def test_search_finds_exact_keyword_that_embedding_ranks_last():
     store = make_store()
     store.add(

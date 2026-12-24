@@ -116,7 +116,7 @@ Chunks retain information such as:
 * Bounding box
 * Character span
 
-Chunks follow the document structure and are sized in tokens of the embedding model (`[embedding] model`), up to `[chunking] max_tokens`, so nothing is cut off when embedded. Each chunk is embedded together with its heading path. Tables are represented as "row, column = value" text with their caption, while retaining their source provenance.
+Chunks follow the document structure and are sized in tokens of the embedding model (`[embedding] model`), up to `[chunking] max_tokens`, so nothing is cut off when embedded. If the embedding model isn't on Hugging Face, e.g. an OpenAI model, set `[chunking] tokenizer` to a Hugging Face model with a similar tokenizer; token counts are then approximate, so keep `max_tokens` well below the model's limit. Each chunk is embedded together with its heading path. Tables are represented as "row, column = value" text with their caption, while retaining their source provenance.
 
 ### Embeddings
 
@@ -316,7 +316,7 @@ Precedence, highest first: environment variables, `.env`, `settings.toml`, defau
 GENERATOR__BACKEND=openai_compatible GENERATOR__MODEL=gpt-5.6-luna uv run python app.py
 ```
 
-`SETTINGS_FILE=settings.production.toml` selects another settings file. Misspelled keys and invalid values stop the app at startup with a validation error.
+`SETTINGS_FILE=settings.production.toml` selects another settings file; the app stops if it doesn't exist. Misspelled keys and invalid values stop the app at startup with a validation error.
 
 ## Testing
 

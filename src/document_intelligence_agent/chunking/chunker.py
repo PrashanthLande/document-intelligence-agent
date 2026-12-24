@@ -35,9 +35,9 @@ class DocumentChunker:
     "row, column = value" text with their caption.
     """
 
-    def __init__(self, settings: ChunkingSettings, tokenizer_model: str) -> None:
+    def __init__(self, settings: ChunkingSettings, embedding_model: str) -> None:
         tokenizer = HuggingFaceTokenizer.from_pretrained(
-            model_name=tokenizer_model,
+            model_name=settings.tokenizer or embedding_model,
             max_tokens=settings.max_tokens,
         )
         self.tokenizer = tokenizer.get_tokenizer()

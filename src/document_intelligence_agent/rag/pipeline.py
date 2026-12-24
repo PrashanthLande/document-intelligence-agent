@@ -16,6 +16,8 @@ from document_intelligence_agent.reranking.reranker import Reranker
 from document_intelligence_agent.retrieval.retriever import Retriever
 from document_intelligence_agent.vector_store.qdrant_store import QdrantVectorStore
 
+NO_EVIDENCE_ANSWER = "The available document evidence is insufficient."
+
 
 class RAGPipeline:
     """Index documents, then answer questions about them."""
@@ -55,6 +57,11 @@ class RAGPipeline:
     def answer(self, query: str, document_ids: list[str] | None = None) -> Answer:
         """If `document_ids` is given, only those documents are searched."""
         retrieved = self.retriever.retrieve(query, document_ids)
+
+        if not retrieved:
+            # Without evidence the LLM could only make an answer up.
+            return Answer(NO_EVIDENCE_ANSWER, [], [])
+
         return self.generator.generate(query, self.reranker.rerank(query, retrieved))
 
 

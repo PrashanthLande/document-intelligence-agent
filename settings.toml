@@ -13,6 +13,7 @@ vlm_preset = "granite_docling_v2_500m"  # vlm only
 
 [chunking]
 max_tokens = 248  # must fit the embedding model's input (MiniLM: 256 incl. 2 special tokens)
+# tokenizer = "BAAI/bge-small-en-v1.5"  # Hugging Face model that measures chunks; unset = the embedding model
 
 [embedding]
 backend = "local"  # local | openai_compatible

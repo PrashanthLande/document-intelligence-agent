@@ -1,6 +1,7 @@
+import logging
 from pathlib import Path
 
-from docling.datamodel.base_models import InputFormat
+from docling.datamodel.base_models import ConversionStatus, InputFormat
 from docling.datamodel.pipeline_options import (
     ProcessingPipeline,
     VlmConvertOptions,
@@ -18,6 +19,8 @@ from docling_core.types.doc import DoclingDocument
 
 from document_intelligence_agent.config import ParserSettings
 
+logger = logging.getLogger(__name__)
+
 
 class DocumentLoader:
     def __init__(self, settings: ParserSettings) -> None:
@@ -28,7 +31,19 @@ class DocumentLoader:
         )
 
     def load(self, source: str | Path) -> DoclingDocument:
-        return self.converter.convert(source).document
+        # Failed conversions raise; partial ones, e.g. with some pages
+        # unreadable, return what could be converted.
+        result = self.converter.convert(source)
+
+        if result.status != ConversionStatus.SUCCESS:
+            logger.warning(
+                "%s was only partly converted (%s): %s",
+                source,
+                result.status.value,
+                "; ".join(error.error_message for error in result.errors),
+            )
+
+        return result.document
 
 
 def _local_converter(settings: ParserSettings) -> DocumentConverter:

@@ -72,6 +72,9 @@ class QdrantVectorStore:
     ) -> list[tuple[Chunk, float]]:
         """Returns (chunk, score) pairs, best first. If `document_ids` is
         given, only those documents are searched."""
+        if not self.client.collection_exists(self.collection_name):
+            return []
+
         points = self.client.query_points(
             self.collection_name,
             prefetch=[

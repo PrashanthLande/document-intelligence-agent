@@ -28,6 +28,16 @@ def chunks(chunker, document) -> list[Chunk]:
     return chunker.chunk(document, document_id=FIXTURE.name)
 
 
+def test_tokenizer_setting_replaces_the_embedding_model():
+    # An OpenAI model name has no Hugging Face tokenizer.
+    chunker = DocumentChunker(
+        ChunkingSettings(tokenizer=EmbeddingSettings().model),
+        "text-embedding-3-small",
+    )
+
+    assert chunker.tokenizer.name_or_path == EmbeddingSettings().model
+
+
 def test_document_chunking(chunks):
     assert chunks
     assert any(chunk.section for chunk in chunks)
