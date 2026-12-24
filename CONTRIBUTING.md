@@ -4,7 +4,7 @@ Contributions are welcome. For anything larger than a small fix, please open an 
 
 ## Setup
 
-Requirements: [uv](https://docs.astral.sh/uv/) and 16 GB RAM.
+Requirements: [uv](https://docs.astral.sh/uv/), 16 GB RAM and about 12 GB of disk.
 
 ```bash
 git clone https://github.com/PrashanthLande/document-intelligence-agent.git

@@ -37,7 +37,7 @@ flowchart LR
 
 ## Quick Start
 
-Requirements: [uv](https://docs.astral.sh/uv/) and 16 GB RAM. The first run downloads about 5 GB of models.
+Requirements: [uv](https://docs.astral.sh/uv/), 16 GB RAM and about 12 GB of disk (6 GB for the Python environment, 5 GB for models). The first run downloads the models and takes a few minutes.
 
 ```bash
 git clone https://github.com/PrashanthLande/document-intelligence-agent.git
