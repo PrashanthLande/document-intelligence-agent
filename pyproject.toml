@@ -1,7 +1,7 @@
 [project]
 name = "document-intelligence-agent"
 version = "0.1.0"
-description = "An agentic document intelligence system for grounded question answering and source-level provenance."
+description = "Answers questions about documents, citing the document, page and location each answer comes from."
 readme = "README.md"
 requires-python = ">=3.12"
 license = { file = "LICENSE" }

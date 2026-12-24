@@ -1,287 +1,115 @@
-# System Architecture
+# Architecture
+
+This document explains how the pipeline works, what data it passes from one step to the next, and why it is built this way.
 
 ## Overview
 
-Document Intelligence Agent is designed as a document-grounded AI system.
+The pipeline has two paths. Indexing turns a document into searchable chunks; answering turns a question into an answer with citations.
 
-The system processes a document, converts it into structured and provenance-aware content, indexes that content for retrieval, and uses retrieved evidence to generate grounded answers.
-
-The architecture separates document processing, retrieval, answer generation, application concerns, and future orchestration concerns.
-
-## High-Level Architecture
-
-```text
-                         Presentation
-                    ┌──────────────────┐
-                    │      UI / API    │
-                    └────────┬─────────┘
-                             │
-                             ▼
-                       Application
-                             │
-                             ▼
-                    Orchestration Layer
-                    (when required)
-                             │
-                             ▼
-                    Domain Components
-                             │
-          ┌──────────────────┼──────────────────┐
-          │                  │                  │
-          ▼                  ▼                  ▼
-      Ingestion          Retrieval            RAG
-          │                  │                  │
-          ▼                  │                  │
-      Chunking               │                  │
-          │                  │                  │
-          ▼                  │                  │
-     Embeddings              │                  │
-          │                  │                  │
-          ▼                  │                  │
-     Vector Store ───────────┘                  │
-                             │                  │
-                             └──── Reranking ───┘
-                                                │
-                                                ▼
-                                      Grounded Answer
-                                                │
-                                                ▼
-                                      Answer + Provenance
-````
-
-## Architectural Layers
-
-### 1. Presentation
-
-The presentation layer will provide user-facing interfaces such as a web UI or API.
-
-Its responsibilities include:
-
-* Document upload
-* User question input
-* Answer display
-* Source display
-* Evidence visualization
-
-Presentation code should not contain document processing, retrieval, or generation logic.
-
-### 2. Application
-
-The application layer will translate external requests into application-level use cases.
-
-Potential responsibilities include:
-
-* Accepting a question and document scope
-* Coordinating a document question-answering request
-* Preparing responses for the presentation layer
-* Managing application-level request and response models
-
-The application layer should depend on domain capabilities rather than UI implementation details.
-
-### 3. Orchestration
-
-The orchestration layer represents workflow coordination across multiple components.
-
-The current retrieval and RAG workflow is deterministic and does not require an orchestration framework.
-
-An orchestration layer becomes useful if the system requires capabilities such as:
-
-* Branching workflows
-* Iterative retrieval
-* Query rewriting
-* Multiple retrieval strategies
-* Tool usage
-* Stateful execution
-* Human-in-the-loop decisions
-* Retry or recovery workflows
-* Durable execution
-
-An orchestration framework will be evaluated only when such requirements exist.
-
-The orchestration layer should coordinate domain components rather than absorb their responsibilities.
-
-### 4. Domain Components
-
-The domain components contain the core document intelligence capabilities.
-
-```text
-Ingestion
-    ↓
-Chunking
-    ↓
-Embeddings
-    ↓
-Vector Store
-    ↓
-Retrieval
-    ↓
-Reranking
-    ↓
-RAG
+```mermaid
+flowchart TB
+    subgraph Indexing
+        D[Document] --> L[Loader<br>Docling] --> C[Chunker] --> E[Embedder] --> V[(Vector store<br>Qdrant)]
+    end
+    subgraph Answering
+        Q[Question] --> R[Retriever<br>top 20, hybrid search] --> RR[Reranker<br>top 3] --> G[Generator<br>answer with citations]
+    end
+    V --> R
 ```
 
-Each component should have a focused responsibility and remain independently testable.
+`rag/pipeline.py` connects the components in `RAGPipeline`, with two methods: `index(path)` and `answer(question)`. `build_pipeline(settings)` creates every component from the settings. The command-line tool (`cli.py`) and the prototype UI (`app.py`) both call the pipeline; neither contains pipeline logic.
 
 ## Components
 
-### Document Ingestion
+Each component has one job and its own tests. Where a component can run either inside the Python process or as a separate service, both implementations share one interface, and the settings choose between them.
 
-Docling processes supported documents and converts them into a structured document representation.
+| Component | Module | In-process | As a service |
+| --- | --- | --- | --- |
+| Loader | `ingestion/loader.py` | Docling `DocumentConverter` | [docling-serve](https://github.com/docling-project/docling-serve) |
+| Chunker | `chunking/chunker.py` | Docling `HybridChunker` | (in-process only) |
+| Embedder | `embeddings/embedder.py` | Sentence Transformers | Any OpenAI-compatible embeddings API, e.g. [TEI](https://github.com/huggingface/text-embeddings-inference) |
+| Vector store | `vector_store/qdrant_store.py` | Qdrant in memory | Qdrant server or Qdrant Cloud |
+| Retriever | `retrieval/retriever.py` | Embeds the question and searches the store | (uses the vector store) |
+| Reranker | `reranking/reranker.py` | Sentence Transformers `CrossEncoder` | TEI `/rerank` API |
+| Language model | `rag/llm.py` | Hugging Face Transformers | Any OpenAI-compatible chat API, e.g. Ollama, vLLM, OpenAI |
+| Generator | `rag/generator.py` | Builds the prompt and parses the citations | (uses the language model) |
 
-The ingestion layer should preserve document structure and provenance wherever available.
+`factory.py` builds the embedder, vector store client, reranker and language model from their settings sections.
 
-### Chunking
+### Loader
 
-The structured document is converted into retrieval-ready chunks.
+Docling converts a file into a `DoclingDocument`: text items, headings, tables and pictures, each with its page and bounding box. PDFs, scans and images go through layout analysis and OCR; DOCX and PPTX are read from their structure. If a conversion succeeds only partly, for example when some pages fail, the loader logs a warning with Docling's error messages and keeps the converted pages.
 
-Chunks preserve useful contextual and provenance information such as:
+### Chunker
 
-* Document
-* Page
-* Section
-* Item type
-* Source location
-* Bounding box
-* Character span
+The chunker splits the document along its structure: small items under the same headings are merged, and anything longer than `max_tokens` is split. Chunk size is measured with the embedding model's own tokenizer, so no chunk is cut off when it is embedded. Tables become "row, column = value" text with their caption. Each chunk is embedded together with its headings, so a paragraph under the heading "OCR" is found by searches about OCR even if the paragraph itself rarely uses the word.
 
-Tables are converted into deterministic retrieval text while retaining their source provenance.
+### Vector store and retrieval
 
-### Embeddings
+Each chunk is stored with two vectors: its embedding, which matches by meaning, and a BM25 keyword vector, which matches exact words such as names, numbers and codes. A search runs both and merges the two rankings with Reciprocal Rank Fusion. The retriever passes the best 20 chunks to the reranker, searching only the documents the caller selects.
 
-Each chunk is converted into a vector representation.
+### Reranker
 
-The same embedding space is used to represent user queries so that semantic similarity can be measured between queries and document chunks.
+A cross-encoder reads the question and each candidate chunk together and scores how well the chunk answers the question. This is slower than comparing embeddings, which is why it only rescores the 20 retrieved candidates. The best 3 become the evidence for the answer.
 
-### Vector Store
+### Generator
 
-Embeddings and their associated metadata are stored in a vector database.
+The generator numbers the evidence `[1]`, `[2]`, `[3]` and asks the language model to answer from it alone, ending each sentence that uses evidence with its number. It then checks the reply:
 
-The current implementation uses Qdrant, with hybrid search: embedding similarity and BM25 keyword match, fused by Reciprocal Rank Fusion.
+- `[1, 2]` is rewritten as `[1][2]`, and numbers that match no evidence are removed.
+- Bracketed numbers inside the evidence itself, such as a paper's reference `[13]`, are rewritten as `(13)` in the prompt, so they cannot be mistaken for citations.
+- If the evidence doesn't answer the question, the model replies with one fixed sentence, "The available document evidence is insufficient.", and the generator removes any citation from it.
+- If the search finds nothing, the pipeline returns that sentence without calling the language model.
 
-The vector store is an infrastructure component and should not determine the behavior of higher-level retrieval or answer-generation logic.
+## Data Passed Between Components
 
-### Retrieval
+`Chunk` (`chunking/chunker.py`) is what the vector store keeps and what evidence refers to:
 
-A user query is converted into an embedding and used to retrieve potentially relevant document chunks.
+| Field | Meaning |
+| --- | --- |
+| `text` | The chunk's text |
+| `document_id` | The document it came from; the file name by default |
+| `page_numbers` | Pages the chunk spans; empty for formats without pages, such as DOCX |
+| `section` | The nearest heading |
+| `headings` | The headings the chunk falls under, as Docling detects them |
+| `item_types` | Docling item types in the chunk, e.g. `text`, `table`, `list_item` |
+| `provenance` | One entry per source item: see below |
+| `embedding_text` | Headings plus text: what gets embedded |
 
-The retrieval component should focus on selecting candidate evidence and should not contain answer-generation or presentation logic.
+Each provenance entry locates one source item:
 
-### Reranking
+| Key | Meaning |
+| --- | --- |
+| `page` | Page number, starting at 1 |
+| `bbox` | `left`, `top`, `right`, `bottom` of the item on the page, in PDF points |
+| `coord_origin` | Where the coordinates start: `BOTTOMLEFT` for PDFs (y grows upwards) |
+| `charspan` | Character range of the item's own text that this location covers |
+| `text_offset` | Where the item's text starts in the chunk's text |
 
-Retrieved candidates are reranked to identify the evidence most relevant to the user's question.
+To highlight an item on a rendered page, convert the bounding box to image coordinates: multiply by the render scale, and for `BOTTOMLEFT` flip the y values (`page_height - y`).
 
-The reranker operates on retrieved candidates and does not own document ingestion or answer generation.
+The retriever and reranker return `RetrievedChunk(chunk, score)`. The pipeline returns `Answer(text, evidence, citations)`, where `citations` are 1-based positions in `evidence`.
 
-### RAG
+## Design Decisions
 
-The RAG layer uses selected evidence to generate a grounded answer.
+**Same code in-process and as services.** Each component that can run remotely has an interface (a Python `Protocol`) with one in-process and one remote implementation. Switching is a settings change, so the setup that runs on a laptop is the setup that runs in production, and whether documents leave the machine is a configuration choice, not a code change.
 
-Its responsibilities include:
+**Open protocols for remote services.** The embedder and the language model speak the OpenAI API, which TEI, vLLM, Ollama, OpenAI and many others implement. One implementation therefore covers many providers.
 
-* Constructing the evidence context
-* Generating a grounded answer
-* Returning source information associated with the evidence
+**No orchestration framework.** The pipeline is a fixed sequence of steps, so plain Python is enough and keeps every step visible. A framework such as LangGraph becomes worthwhile when the flow needs branching, retries or several retrieval rounds.
 
-The RAG layer should not depend directly on UI concerns.
+**Docling for parsing.** It keeps document structure (headings, tables, reading order) and the page and bounding box of every item, which the citations depend on. It reads many formats with one API and is available as a library and as a service.
 
-## Provenance
+**Qdrant for search.** It offers hybrid search (embeddings plus BM25, fused by Reciprocal Rank Fusion) in its open-source version, in memory and as a server, behind one client API.
 
-Provenance is a core architectural requirement.
+**Deterministic answers.** The language model always picks the most likely next word (no sampling, temperature 0 for remote models), so the same question over the same documents gives the same answer, which makes behaviour reproducible and testable.
 
-The system should retain enough metadata to identify where retrieved evidence originated in the source document.
+**Prompt shaped for small models.** The question comes after the evidence. With the question first, Qwen3-1.7B often replied that the evidence was insufficient even when it contained the answer.
 
-Relevant provenance may include:
+## Limitations
 
-* Document identifier
-* Page number
-* Section
-* Item type
-* Bounding box
-* Character span
-
-The provenance should survive the pipeline from document extraction through retrieval and answer generation.
-
-This information provides the foundation for a future evidence viewer capable of identifying the source region associated with an answer.
-
-## Separation of Concerns
-
-The architecture follows a single-responsibility approach.
-
-```text
-Presentation
-    → User interaction
-
-Application
-    → Use cases and request/response coordination
-
-Orchestration
-    → Workflow and state coordination when required
-
-Ingestion
-    → Document processing
-
-Chunking
-    → Retrieval-ready document representation
-
-Embeddings
-    → Vector representation
-
-Vector Store
-    → Vector storage and similarity search
-
-Retrieval
-    → Candidate evidence selection
-
-Reranking
-    → Relevance refinement
-
-RAG
-    → Grounded answer generation
-```
-
-A component should not take ownership of responsibilities belonging to another layer merely for convenience.
-
-## Dependency Direction
-
-The intended dependency direction is:
-
-```text
-Presentation
-      ↓
-Application
-      ↓
-Orchestration
-      ↓
-Domain Components
-      ↓
-Infrastructure
-```
-
-Infrastructure implementations such as Qdrant and model clients should remain replaceable behind focused component interfaces where practical.
-
-Domain components should not depend on presentation concerns.
-
-## Design Principles
-
-### Technology Follows Requirements
-
-A technology should be introduced because it solves a demonstrated requirement.
-
-The architecture therefore does not require an orchestration framework for the current deterministic RAG pipeline.
-
-### Independent Components
-
-Each component should be independently understandable, testable, and replaceable.
-
-### Provenance Preservation
-
-Provenance should be preserved throughout the pipeline rather than reconstructed after answer generation.
-
-### Replaceable Infrastructure
-
-Model providers, vector databases, and other infrastructure should be replaceable without requiring changes to unrelated domain components.
-
-### Incremental Architecture
-
-The system should evolve by adding capabilities when requirements justify them rather than introducing infrastructure speculatively.
-
+- Answer quality is not measured yet.
+- With the default in-memory vector store, documents are indexed again on every run.
+- DOCX citations give the section only, because DOCX has no fixed pages.
+- A table's caption is included in the table chunk's text but has no bounding box of its own.
+- The services in `compose.yaml` have no authentication; they are bound to `127.0.0.1` for that reason.
