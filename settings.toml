@@ -40,4 +40,5 @@ backend = "transformers"  # transformers | openai_compatible
 model = "Qwen/Qwen3-1.7B"
 # base_url = "http://localhost:8000/v1"  # openai_compatible only; unset = api.openai.com
 # reasoning_effort = "none"  # openai_compatible only; "none" turns off thinking; unset = server default
+# temperature = 0  # openai_compatible only; 0 = same answer every time
 max_new_tokens = 512

@@ -18,3 +18,4 @@ def test_build_openai_compatible_generator():
     assert generator.model_name == "qwen3:1.7b"
     assert str(generator.client.base_url) == "http://localhost:11434/v1/"
     assert generator.reasoning_effort == "none"
+    assert generator.temperature == 0

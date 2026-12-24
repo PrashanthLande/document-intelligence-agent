@@ -1,6 +1,6 @@
 # Every component as its own service. Use with settings.production.toml:
 #   docker compose up -d
-#   docker compose exec llm ollama pull qwen3:1.7b  # once; the model named in [generator]
+#   docker compose exec llm ollama pull qwen3:1.7b-q8_0  # once; the model named in [generator]
 #   SETTINGS_FILE=settings.production.toml uv run document-intelligence-agent report.pdf
 #
 # Ports are bound to 127.0.0.1 because none of these services has a password.

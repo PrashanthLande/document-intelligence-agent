@@ -72,11 +72,13 @@ class OpenAICompatibleGenerator:
             base_url: str | None = None,
             api_key: str | None = None,
             reasoning_effort: ReasoningEffort = None,
+            temperature: float | None = 0,
     ) -> None:
         # Local servers usually need no key, but the client requires one.
         self.client = OpenAI(base_url=base_url, api_key=api_key or "not-set")
         self.model_name = model_name
         self.reasoning_effort = reasoning_effort
+        self.temperature = temperature
 
     def generate(self, prompt: str) -> str:
         message: ChatCompletionUserMessageParam = {
@@ -88,6 +90,7 @@ class OpenAICompatibleGenerator:
             model=self.model_name,
             messages=[message],
             reasoning_effort=self.reasoning_effort or omit,
+            temperature=omit if self.temperature is None else self.temperature,
         )
 
         return response.choices[0].message.content or ""

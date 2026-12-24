@@ -31,6 +31,6 @@ base_url = "http://localhost:8081"
 
 [generator]
 backend = "openai_compatible"
-model = "qwen3:1.7b"
+model = "qwen3:1.7b-q8_0"  # 8-bit; the 4-bit default (qwen3:1.7b) cited the wrong evidence in testing
 base_url = "http://localhost:11434/v1"
 reasoning_effort = "none"

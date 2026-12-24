@@ -240,14 +240,14 @@ for number in answer.citations:
 
 ### Command Line
 
-`document-intelligence-agent` indexes the given files, then answers questions about them until you enter an empty line. It uses the same pipeline and `settings.toml` as the rest of the project:
+`document-intelligence-agent` indexes the given files, then answers questions about them until you type `exit` or `quit`. It uses the same pipeline and `settings.toml` as the rest of the project:
 
 ```bash
 uv run document-intelligence-agent report.pdf slides.pptx
 ```
 
 ```text
-Question (empty line to quit): What OCR engine does Docling use?
+Question (type exit to quit): What OCR engine does Docling use?
 
 Docling uses EasyOCR as its default OCR engine [1].
 
@@ -280,7 +280,7 @@ This provides the foundation for a future evidence viewer that can identify the 
 
 ```bash
 docker compose up -d
-docker compose exec llm ollama pull qwen3:1.7b
+docker compose exec llm ollama pull qwen3:1.7b-q8_0
 SETTINGS_FILE=settings.production.toml uv run document-intelligence-agent report.pdf
 ```
 

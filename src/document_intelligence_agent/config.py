@@ -89,6 +89,10 @@ class GeneratorSettings(SettingsSection):
     # openai_compatible only. None means the server's default; "none" turns
     # off thinking, as the transformers backend always does.
     reasoning_effort: ReasoningEffort = None
+    # openai_compatible only. 0 gives the same answer to the same question,
+    # as the transformers backend always does. None means the server's
+    # default; some models, e.g. OpenAI reasoning models, accept only that.
+    temperature: float | None = 0
     # transformers only.
     max_new_tokens: int = 512
 
