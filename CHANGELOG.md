@@ -4,6 +4,10 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ## [Unreleased]
 
+### Removed
+
+- The Gradio prototype UI (`app.py`) and the `gradio` dependency. A new interface is planned.
+
 ## [0.1.0] - 2026-12-24
 
 First release.

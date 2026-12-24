@@ -83,7 +83,7 @@ Version 0.1: the pipeline works end to end, in-process and as services. Today it
 Not yet:
 
 - **Answer quality is not measured.** An evaluation of retrieval and answers comes next.
-- **No web interface for the evidence.** `app.py` is an early Gradio prototype; a new interface will show the cited passage highlighted on its page.
+- **No web interface yet.** One is planned that shows the cited passage highlighted on its page.
 - DOCX files have no fixed pages, so their citations give the section only.
 - A table's caption is part of the table's text but has no bounding box of its own.
 

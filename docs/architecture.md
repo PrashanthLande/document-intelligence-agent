@@ -17,7 +17,7 @@ flowchart TB
     V --> R
 ```
 
-`rag/pipeline.py` connects the components in `RAGPipeline`, with two methods: `index(path)` and `answer(question)`. `build_pipeline(settings)` creates every component from the settings. The command-line tool (`cli.py`) and the prototype UI (`app.py`) both call the pipeline; neither contains pipeline logic.
+`rag/pipeline.py` connects the components in `RAGPipeline`, with two methods: `index(path)` and `answer(question)`. `build_pipeline(settings)` creates every component from the settings. The command-line tool (`cli.py`) calls the pipeline and contains no pipeline logic of its own.
 
 ## Components
 

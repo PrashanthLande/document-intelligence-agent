@@ -12,7 +12,6 @@ dependencies = [
     "docling==2.157.0",
     "docling-core[chunking]>=2.97.0",
     "docling-slim[service-client]==2.157.0",
-    "gradio>=6.29.1",
     "httpx2>=2.13.1",
     "openai>=3.19.2",
     "pydantic>=2.13.5",
