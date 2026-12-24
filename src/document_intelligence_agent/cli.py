@@ -8,6 +8,8 @@ from document_intelligence_agent.config import Settings
 from document_intelligence_agent.rag.generator import Answer
 from document_intelligence_agent.rag.pipeline import build_pipeline
 
+QUIT_WORDS = {"exit", "quit"}
+
 
 def main(argv: list[str] | None = None) -> None:
     parser = argparse.ArgumentParser(
@@ -40,14 +42,16 @@ def main(argv: list[str] | None = None) -> None:
 
     while True:
         try:
-            question = input("\nQuestion (empty line to quit): ").strip()
-        except EOFError:
+            question = input("\nQuestion (type exit to quit): ").strip()
+        except (EOFError, KeyboardInterrupt):  # Ctrl+D or Ctrl+C
+            print()
             break
 
-        if not question:
+        if question.lower() in QUIT_WORDS:
             break
 
-        print_answer(pipeline.answer(question))
+        if question:
+            print_answer(pipeline.answer(question))
 
 
 def print_answer(answer: Answer) -> None:

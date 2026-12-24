@@ -38,7 +38,7 @@ def type_lines(monkeypatch, *lines: str) -> None:
 def test_indexes_files_then_answers_with_sources(pipeline, monkeypatch, capsys, tmp_path):
     (tmp_path / "a.pdf").touch()
     (tmp_path / "blank.pdf").touch()
-    type_lines(monkeypatch, "Which OCR engine?", "")
+    type_lines(monkeypatch, "Which OCR engine?", "exit")
 
     cli.main([str(tmp_path / "a.pdf"), str(tmp_path / "blank.pdf")])
 
@@ -49,6 +49,29 @@ def test_indexes_files_then_answers_with_sources(pipeline, monkeypatch, capsys, 
     assert "Could not read blank.pdf: No text found in blank.pdf." in output
     assert "Docling uses EasyOCR [1]." in output
     assert "  [1] a.pdf, page 4, 5, section OCR" in output
+
+
+@pytest.mark.parametrize("quit_word", ["exit", "quit", "QUIT"])
+def test_quit_word_ends_and_empty_lines_are_skipped(pipeline, monkeypatch, tmp_path, quit_word):
+    (tmp_path / "a.pdf").touch()
+    type_lines(monkeypatch, "", "Which OCR engine?", "  ", quit_word, "never asked")
+
+    cli.main([str(tmp_path / "a.pdf")])
+
+    assert pipeline.questions == ["Which OCR engine?"]
+
+
+def test_ctrl_c_ends_without_error(pipeline, monkeypatch, tmp_path):
+    (tmp_path / "a.pdf").touch()
+
+    def press_ctrl_c(prompt):
+        raise KeyboardInterrupt
+
+    monkeypatch.setattr("builtins.input", press_ctrl_c)
+
+    cli.main([str(tmp_path / "a.pdf")])
+
+    assert pipeline.questions == []
 
 
 def test_missing_file_stops_before_indexing(pipeline, capsys):
