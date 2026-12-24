@@ -48,6 +48,15 @@ def test_answer_lists_the_evidence_it_cites():
     assert answer.evidence == evidence
 
 
+def test_refusal_has_no_citations():
+    evidence = make_evidence("one", "two")
+
+    answer = RAGGenerator(FakeLLM("The available document evidence is insufficient. [2]")).generate("question", evidence)
+
+    assert answer.text == "The available document evidence is insufficient."
+    assert answer.citations == []
+
+
 def test_citations_are_normalized_and_unknown_ones_removed():
     answer = RAGGenerator(FakeLLM("A [1, 2]. B [7]. C [2, 9].")).generate("question", make_evidence("one", "two"))
 

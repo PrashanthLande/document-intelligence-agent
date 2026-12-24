@@ -7,6 +7,8 @@ from document_intelligence_agent.retrieval.retriever import RetrievedChunk
 # "[1]" or "[1, 2]"
 CITATION = re.compile(r" ?\[(\d+(?:\s*,\s*\d+)*)\]")
 
+NO_EVIDENCE_ANSWER = "The available document evidence is insufficient."
+
 
 @dataclass
 class Answer:
@@ -25,6 +27,11 @@ class RAGGenerator:
 
     def generate(self, query: str, evidence: list[RetrievedChunk]) -> Answer:
         reply = self.llm.generate(_build_prompt(query, evidence))
+
+        # Small models sometimes cite evidence even when refusing.
+        if reply.startswith(NO_EVIDENCE_ANSWER):
+            return Answer(NO_EVIDENCE_ANSWER, evidence, [])
+
         text, citations = _parse_citations(reply, len(evidence))
         return Answer(text, evidence, citations)
 
@@ -47,8 +54,8 @@ Do not invent facts or information that is not supported by the evidence.
 End every sentence that uses the evidence with the number of that evidence
 in square brackets, for example: The sky is blue [1].
 
-If none of the evidence answers the question, say that the available
-document evidence is insufficient.
+If none of the evidence answers the question, reply only with:
+{NO_EVIDENCE_ANSWER}
 
 User question:
 {query}

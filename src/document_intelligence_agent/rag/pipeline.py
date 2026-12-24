@@ -11,12 +11,10 @@ from document_intelligence_agent.factory import (
     build_reranker,
 )
 from document_intelligence_agent.ingestion.loader import DocumentLoader
-from document_intelligence_agent.rag.generator import Answer, RAGGenerator
+from document_intelligence_agent.rag.generator import NO_EVIDENCE_ANSWER, Answer, RAGGenerator
 from document_intelligence_agent.reranking.reranker import Reranker
 from document_intelligence_agent.retrieval.retriever import Retriever
 from document_intelligence_agent.vector_store.qdrant_store import QdrantVectorStore
-
-NO_EVIDENCE_ANSWER = "The available document evidence is insufficient."
 
 
 class RAGPipeline:
