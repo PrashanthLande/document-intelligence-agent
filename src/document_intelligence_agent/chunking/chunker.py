@@ -41,7 +41,9 @@ class DocumentChunker:
             max_tokens=settings.max_tokens,
         )
         self.tokenizer = tokenizer.get_tokenizer()
-        self._chunker = HybridChunker(tokenizer=tokenizer)
+        # Without it, a long table with a caption and a "|" in a cell (e.g. OCR
+        # reading a ruled line) is cut at the first "|" and its rows are lost.
+        self._chunker = HybridChunker(tokenizer=tokenizer, omit_header_on_overflow=True)
 
     def chunk(
         self,

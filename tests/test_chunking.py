@@ -7,6 +7,8 @@ from docling_core.types.doc import (
     DoclingDocument,
     ProvenanceItem,
     Size,
+    TableCell,
+    TableData,
 )
 
 from document_intelligence_agent.chunking.chunker import Chunk, DocumentChunker
@@ -125,3 +127,36 @@ def test_provenance_offsets_locate_each_item(chunker):
     offsets = [entry["text_offset"] for entry in chunk.provenance]
 
     assert offsets == [chunk.text.index(first), chunk.text.index(second)]
+
+
+def test_long_captioned_table_with_a_pipe_keeps_all_rows(chunker):
+    rows = [["Station", "Upper"]] + [[str(i), f"{i}.22"] for i in range(1, 61)]
+    # OCR can read a ruled table line as a pipe.
+    rows[5][1] += "|"
+
+    document = DoclingDocument(name="pipe-table")
+    caption = document.add_text(label=DocItemLabel.CAPTION, text="Table 1")
+    cells = [
+        TableCell(
+            text=text,
+            column_header=r == 0,
+            start_row_offset_idx=r,
+            end_row_offset_idx=r + 1,
+            start_col_offset_idx=c,
+            end_col_offset_idx=c + 1,
+        )
+        for r, row in enumerate(rows)
+        for c, text in enumerate(row)
+    ]
+    document.add_table(
+        data=TableData(table_cells=cells, num_rows=len(rows), num_cols=2),
+        caption=caption,
+    )
+
+    chunks = chunker.chunk(document, document_id="pipe-table.pdf")
+    # A row can be cut across two chunks, so compare without spacing.
+    text = "".join("".join(chunk.text.split()) for chunk in chunks)
+
+    assert len(chunks) > 1
+    for i in range(1, 61):
+        assert f"{i},Upper={i}.22" in text
