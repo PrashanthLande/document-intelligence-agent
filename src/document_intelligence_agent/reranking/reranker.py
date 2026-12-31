@@ -2,6 +2,7 @@ from dataclasses import replace
 from typing import Protocol
 
 import httpx2
+from opentelemetry import trace
 from sentence_transformers import CrossEncoder
 
 from document_intelligence_agent.retrieval.retriever import RetrievedChunk
@@ -61,6 +62,8 @@ def _best(
         scores: list[float],
         top_k: int,
 ) -> list[RetrievedChunk]:
+    # All scores, in input order: what a trace needs to show what was dropped.
+    trace.get_current_span().set_attribute("app.rerank.all_scores", scores)
     rescored = [
         replace(result, score=score)
         for result, score in zip(results, scores, strict=True)

@@ -7,6 +7,7 @@ from pathlib import Path
 from document_intelligence_agent.config import Settings
 from document_intelligence_agent.rag.generator import Answer
 from document_intelligence_agent.rag.pipeline import build_pipeline
+from document_intelligence_agent.tracing import configure_tracing
 
 QUIT_WORDS = {"exit", "quit"}
 
@@ -31,6 +32,7 @@ def main(argv: list[str] | None = None) -> None:
     settings = Settings()
     logging.basicConfig()  # other libraries: warnings and errors only
     logging.getLogger("document_intelligence_agent").setLevel(settings.app.log_level)
+    configure_tracing(settings)
     pipeline = build_pipeline(settings)
 
     for path in files:

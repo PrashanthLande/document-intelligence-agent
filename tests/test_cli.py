@@ -19,7 +19,7 @@ class FakePipeline:
 
     def answer(self, question: str) -> Answer:
         self.questions.append(question)
-        chunk = Chunk("text", "a.pdf", [4, 5], "OCR", ["text"], [], [], "text")
+        chunk = Chunk("text", "a.pdf", [4, 5], "OCR", ["text"], [], [], "text", 0)
         return Answer("Docling uses EasyOCR [1].", [RetrievedChunk(chunk, 1.0)], [1])
 
 

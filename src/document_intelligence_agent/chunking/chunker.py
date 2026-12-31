@@ -27,6 +27,8 @@ class Chunk:
     headings: list[str]
     # Headings plus text: what gets embedded, so a chunk knows its context.
     embedding_text: str
+    # Order within the document, from 0.
+    position: int
 
 
 class DocumentChunker:
@@ -92,6 +94,7 @@ class DocumentChunker:
                     provenance=provenance,
                     headings=headings,
                     embedding_text=self._chunker.contextualize(docling_chunk),
+                    position=len(chunks),
                 ),
             )
 

@@ -22,7 +22,10 @@ class FakeLoader:
 
 class FakeChunker:
     def chunk(self, document: list[str], document_id: str) -> list[Chunk]:
-        return [Chunk(text, document_id, [1], None, ["text"], [], [], text) for text in document]
+        return [
+            Chunk(text, document_id, [1], None, ["text"], [], [], text, position)
+            for position, text in enumerate(document)
+        ]
 
 
 class FakeEmbedder:

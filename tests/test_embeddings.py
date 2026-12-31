@@ -11,7 +11,7 @@ from document_intelligence_agent.factory import build_embedder
 
 
 def make_chunk(text: str) -> Chunk:
-    return Chunk(text, "a.pdf", [1], None, ["text"], [], [], embedding_text=text)
+    return Chunk(text, "a.pdf", [1], None, ["text"], [], [], embedding_text=text, position=0)
 
 
 def test_local_embedder_places_related_texts_closer():

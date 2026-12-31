@@ -1,3 +1,4 @@
+import json
 import logging
 from pathlib import Path
 
@@ -16,8 +17,10 @@ from docling.document_converter import (
 from docling.pipeline.vlm_pipeline import VlmPipeline
 from docling.service_client import DoclingServiceClient
 from docling_core.types.doc import DoclingDocument
+from opentelemetry import trace
 
 from document_intelligence_agent.config import ParserSettings
+from document_intelligence_agent.tracing import record_content
 
 logger = logging.getLogger(__name__)
 
@@ -42,6 +45,20 @@ class DocumentLoader:
                 result.status.value,
                 "; ".join(error.error_message for error in result.errors),
             )
+
+        span = trace.get_current_span()
+        if span.is_recording():
+            span.set_attributes({
+                "app.parse.status": result.status.value,
+                "app.parse.errors": [error.error_message for error in result.errors],
+                "app.page_count": len(result.document.pages),
+            })
+            if record_content():
+                # To tell text misread from the PDF from text lost in chunking.
+                span.set_attribute("app.pages", json.dumps({
+                    page: result.document.export_to_markdown(page_no=page)
+                    for page in result.document.pages
+                }))
 
         return result.document
 

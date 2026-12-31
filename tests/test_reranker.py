@@ -11,8 +11,8 @@ from document_intelligence_agent.retrieval.retriever import RetrievedChunk
 
 def make_results(*texts: str) -> list[RetrievedChunk]:
     return [
-        RetrievedChunk(Chunk(text, "a.pdf", [1], None, ["text"], [], [], text), score=0.5)
-        for text in texts
+        RetrievedChunk(Chunk(text, "a.pdf", [1], None, ["text"], [], [], text, position), score=0.5)
+        for position, text in enumerate(texts)
     ]
 
 

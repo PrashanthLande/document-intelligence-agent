@@ -100,6 +100,20 @@ Changing the embedding model requires indexing the documents again.
 
 On CPU, the `transformers` backend loads the model as float32: several times faster than bfloat16 on most CPUs, at twice the memory (about 8 GB for Qwen3-1.7B).
 
+### `[tracing]`
+
+Records each step of indexing and answering with OpenTelemetry: parsing (with each page's text), chunks, search results, all reranker scores, the prompt, the reply and timings. Attribute names follow OpenInference.
+
+| Key | Default | Meaning |
+| --- | --- | --- |
+| `exporter` | `off` | `off`, `file` (JSON lines, one per span) or `otlp` (any OTLP/HTTP server, e.g. Phoenix, MLflow, Langfuse, Jaeger) |
+| `file_path` | `traces.jsonl` | `file` only. Appended to |
+| `endpoint` | `http://localhost:6006/v1/traces` | `otlp` only. The full URL, including `/v1/traces`: it is used as given. A warning is logged if it is not on this machine |
+| `headers` | none | `otlp` only. In `.env`, e.g. `TRACING__HEADERS='{"x-mlflow-experiment-id": "1"}'`, since they may hold API keys |
+| `record_content` | `true` | `false` leaves out document text, questions, prompts and answers; IDs, pages, scores and timings stay |
+
+Each trace's root span records the settings it ran with, with API keys and passwords in URLs masked. Traces hold document text unless `record_content` is `false`; `traces*.jsonl` is git-ignored.
+
 ## Examples
 
 Use OpenAI for answers, everything else in-process (`.env` holds `GENERATOR__API_KEY`):

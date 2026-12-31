@@ -228,3 +228,6 @@ chroma/
 # Test documents
 tests/fixtures/
 /scratch/
+
+# Traces: they hold document text
+traces*.jsonl

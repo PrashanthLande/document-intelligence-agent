@@ -3,6 +3,7 @@ from dataclasses import dataclass
 
 from document_intelligence_agent.rag.llm import Generator
 from document_intelligence_agent.retrieval.retriever import RetrievedChunk
+from document_intelligence_agent.tracing import INPUT, LLM, OUTPUT, SPAN_KIND, record_content, tracer
 
 # "[1]" or "[1, 2]"
 CITATION = re.compile(r" ?\[(\d+(?:\s*,\s*\d+)*)\]")
@@ -26,7 +27,13 @@ class RAGGenerator:
         self.llm = llm
 
     def generate(self, query: str, evidence: list[RetrievedChunk]) -> Answer:
-        reply = self.llm.generate(_build_prompt(query, evidence))
+        prompt = _build_prompt(query, evidence)
+
+        with tracer.start_as_current_span("llm") as span:
+            span.set_attribute(SPAN_KIND, LLM)
+            reply = self.llm.generate(prompt)
+            if record_content():
+                span.set_attributes({INPUT: prompt, OUTPUT: reply})
 
         # Small models sometimes cite evidence even when refusing.
         if reply.startswith(NO_EVIDENCE_ANSWER):

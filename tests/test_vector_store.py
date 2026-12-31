@@ -23,6 +23,7 @@ def make_chunk(document_id: str, text: str) -> Chunk:
         provenance=[],
         headings=[],
         embedding_text=text,
+        position=0,
     )
 
 
@@ -59,6 +60,7 @@ def test_search_returns_the_chunk_unchanged():
         }],
         headings=["Report", "Intro"],
         embedding_text="Intro\nDocling reads PDFs.",
+        position=3,
     )
     store = make_store()
     store.add([chunk], [[1.0, 0.0]])

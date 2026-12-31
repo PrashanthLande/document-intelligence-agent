@@ -1,6 +1,8 @@
 from typing import Protocol
 
 from openai import OpenAI, omit
+from openinference.semconv.trace import SpanAttributes
+from opentelemetry import trace
 from openai.types.chat import ChatCompletionUserMessageParam
 from openai.types.shared import ReasoningEffort
 
@@ -53,6 +55,11 @@ class TransformersGenerator:
 
         # The output repeats the prompt; keep only the new tokens.
         new_tokens = outputs[0][inputs["input_ids"].shape[1]:]
+        # A completion count of max_new_tokens means the answer was cut off.
+        trace.get_current_span().set_attributes({
+            SpanAttributes.LLM_TOKEN_COUNT_PROMPT: inputs["input_ids"].shape[1],
+            SpanAttributes.LLM_TOKEN_COUNT_COMPLETION: len(new_tokens),
+        })
 
         return self.tokenizer.decode(
             new_tokens,
@@ -92,5 +99,11 @@ class OpenAICompatibleGenerator:
             reasoning_effort=self.reasoning_effort or omit,
             temperature=omit if self.temperature is None else self.temperature,
         )
+
+        if response.usage:
+            trace.get_current_span().set_attributes({
+                SpanAttributes.LLM_TOKEN_COUNT_PROMPT: response.usage.prompt_tokens,
+                SpanAttributes.LLM_TOKEN_COUNT_COMPLETION: response.usage.completion_tokens,
+            })
 
         return response.choices[0].message.content or ""

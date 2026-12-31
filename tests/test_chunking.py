@@ -53,6 +53,10 @@ def test_document_chunking(chunks):
     assert first.provenance
 
 
+def test_positions_number_chunks_in_document_order(chunks):
+    assert [chunk.position for chunk in chunks] == list(range(len(chunks)))
+
+
 def test_section_is_the_nearest_heading(chunks):
     for chunk in chunks:
         if chunk.headings:

@@ -15,8 +15,8 @@ class FakeLLM:
 
 def make_evidence(*texts: str) -> list[RetrievedChunk]:
     return [
-        RetrievedChunk(Chunk(text, "a.pdf", [3, 4], "Intro", ["text"], [], ["Intro"], text), 1.0)
-        for text in texts
+        RetrievedChunk(Chunk(text, "a.pdf", [3, 4], "Intro", ["text"], [], ["Intro"], text, position), 1.0)
+        for position, text in enumerate(texts)
     ]
 
 

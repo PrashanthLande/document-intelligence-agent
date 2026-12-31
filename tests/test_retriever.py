@@ -18,7 +18,7 @@ class FakeStore:
 
 
 def test_retriever_searches_with_the_embedded_query():
-    chunk = Chunk("text", "a.pdf", [1], None, ["text"], [], [], "text")
+    chunk = Chunk("text", "a.pdf", [1], None, ["text"], [], [], "text", 0)
     store = FakeStore([(chunk, 0.7)])
 
     results = Retriever(FakeEmbedder(), store, top_k=5).retrieve("four", document_ids=["a.pdf"])

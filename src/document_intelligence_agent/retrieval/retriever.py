@@ -2,6 +2,7 @@ from dataclasses import dataclass
 
 from document_intelligence_agent.chunking.chunker import Chunk
 from document_intelligence_agent.embeddings.embedder import Embedder
+from document_intelligence_agent.tracing import EMBEDDING, SPAN_KIND, tracer
 from document_intelligence_agent.vector_store.qdrant_store import QdrantVectorStore
 
 
@@ -25,9 +26,13 @@ class Retriever:
 
     def retrieve(self, query: str, document_ids: list[str] | None = None) -> list[RetrievedChunk]:
         """If `document_ids` is given, only those documents are searched."""
+        with tracer.start_as_current_span("embed_query") as span:
+            span.set_attribute(SPAN_KIND, EMBEDDING)
+            query_embedding = self.embedder.embed_query(query)
+
         hits = self.vector_store.search(
             query=query,
-            query_embedding=self.embedder.embed_query(query),
+            query_embedding=query_embedding,
             top_k=self.top_k,
             document_ids=document_ids,
         )

@@ -97,6 +97,18 @@ class GeneratorSettings(SettingsSection):
     max_new_tokens: int = 512
 
 
+class TracingSettings(SettingsSection):
+    exporter: Literal["off", "file", "otlp"] = "off"
+    # file only; one JSON line per span, appended.
+    file_path: Path = Path("traces.jsonl")
+    # otlp only: an OTLP/HTTP traces endpoint.
+    endpoint: str = "http://localhost:6006/v1/traces"
+    # otlp only, e.g. an API key or {"x-mlflow-experiment-id": "1"}.
+    headers: dict[str, SecretStr] = {}
+    # False leaves document text, questions, prompts and answers out of traces.
+    record_content: bool = True
+
+
 class Settings(BaseSettings):
     model_config = SettingsConfigDict(
         env_file=".env",
@@ -112,6 +124,7 @@ class Settings(BaseSettings):
     retrieval: RetrievalSettings = RetrievalSettings()
     reranking: RerankingSettings = RerankingSettings()
     generator: GeneratorSettings = GeneratorSettings()
+    tracing: TracingSettings = TracingSettings()
 
     @classmethod
     def settings_customise_sources(
