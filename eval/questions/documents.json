@@ -1,0 +1,22 @@
+[
+  {
+    "id": "docling_report",
+    "questions_file": "questions-docling-report.jsonl",
+    "document": "docling_technical_report.pdf",
+    "source": "Docling Technical Report, C. Auer et al., arXiv:2408.09869v5, https://arxiv.org/abs/2408.09869, licensed CC BY 4.0",
+    "evidence_rule": "Checkers receive only answer. Any one evidence entry supports the answer, unless needs_all_evidence is true. Quotes are short excerpts of the cited item. If condition is set, an answer without it is correct but recorded as missing condition. refusal_ok means a refusal also counts as correct; answered and refused are recorded separately. Unanswerable questions should be refused; \"the document doesn't say\" counts as a refusal, even with a related fact. also_correct lists other answers that count as correct. wrong_answer describes the answer to count as wrong.",
+    "pdf_url": "https://arxiv.org/pdf/2408.09869v5",
+    "pdf_sha256": "82dd470712ce8389f19f20eb9330475e2166a281f8c7990a9f1d0763d73b4d22"
+  },
+  {
+    "id": "naca_tn_412",
+    "questions_file": "questions-naca-tn-412.jsonl",
+    "document": "naca_tn_412.pdf",
+    "source": "N.A.C.A. Technical Note No. 412, \"The Aerodynamic Characteristics of Airfoils at Negative Angles of Attack\", Raymond F. Anderson, Langley Memorial Aeronautical Laboratory, 1932. NASA Technical Reports Server, record 19930081187: https://ntrs.nasa.gov/citations/19930081187",
+    "public_use": "NTRS copyright status: Work of the US Government, public use permitted (GOV_PUBLIC_USE_PERMITTED); distribution: public.",
+    "method": "Answers and quotes were read from the page images, not from the parsed text, which may be wrong. Quotes join words hyphenated at line ends. page is the PDF page; printed is the number printed on the page. Table evidence gives the row and column instead of a box.",
+    "evidence_rule": "Checkers receive only answer. Any one evidence entry supports the answer, unless needs_all_evidence is true. Quotes are short excerpts of the cited item. If condition is set, an answer without it is correct but recorded as missing condition. refusal_ok means a refusal also counts as correct; answered and refused are recorded separately. Unanswerable questions should be refused; \"the document doesn't say\" counts as a refusal, even with a related fact. also_correct lists other answers that count as correct. wrong_answer describes the answer to count as wrong.",
+    "pdf_url": "https://ntrs.nasa.gov/api/citations/19930081187/downloads/19930081187.pdf",
+    "pdf_sha256": "6cf6eb0ea17a4599416dca193d533717643cbecb2ae83741a6620a0c561e5770"
+  }
+]
